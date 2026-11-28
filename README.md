@@ -17,6 +17,8 @@ We previously verified live USB samples from the physical sensor. The automatic 
 | ESP32‑S3‑BOX‑3 | The touchscreen offers quick words, private review, sharing, and optional read-aloud. Short recordings are processed on the Mac. Touch, sharing, playback, and one short microphone capture passed physical bench checks. [BOX‑3 setup](firmware/box3_conversation/README.md) |
 | USB joystick | The spare ESP32‑S3 DevKit acts as a keyboard. Moving the stick changes focus, and pressing the centered stick selects. The tested wiring uses GPIO2 for Y. [Joystick wiring and firmware](firmware/joystick_navigation/README.md) |
 
+The team bought an IKEA BLÅVINGAD turtle for the handheld controller. The plan is to mount the working joystick and DevKit inside a removable insert, with the stick accessible from the outside. Assembly and fit are pending. [Plush turtle build plan](hardware/plush-turtle/README.md)
+
 The current build passed 40 Python tests and 19 scripted language checks. The two-way exchange, QR flow, and retry after a dropped Share response also passed browser checks. These are demo and bench results. [Feasibility evidence](hackathon/FEASIBILITY.md)
 
 ## Run the demo
@@ -30,19 +32,22 @@ To show the pulse prototype separately, open the [sensor panel on port 8765](htt
 **Before presenting**
 
 - Rehearse the 90-second exchange on the projector with the final cables and joystick. If showing the BOX‑3, check touch and speaker output after pairing it to the stage room.
+- Fit the joystick assembly in the turtle and verify thumb reach, centering, and cable strain during a full rehearsal.
 - Test one actual phone on the venue Wi-Fi if using QR. Keep two browser windows ready for the same-Mac fallback.
 
 **Later development**
 
 - Test with autistic participants and their communication partners. Measure whether both people reach the intended meaning and how much effort the exchange takes with their preferred tools.
 - Check more off-script language and recordings in noisy rooms. Keep exact words available when a useful suggestion is uncertain.
-- Stabilize live pulse readings with repeatable finger placement and signal checks. Print and fit the HW‑502 cradle, then verify Bluetooth reconnect if the wireless setup is needed. Motion and skin-conductance sensing remain proposed.
+- Stabilize live pulse readings with repeatable finger placement and signal checks. Verify Bluetooth reconnect if the wireless setup is needed. Motion and skin-conductance sensing remain proposed.
 
 ## Presentation materials
 
 [90-second stage cues](hackathon/TWO-WAY-DEMO-CUES.md) · [Pitch deck](output/pdf/EMpath-two-way-pitch.pdf) · [Project poster](output/pdf/EMpath-two-way-poster.pdf) · [Submission draft](hackathon/SUBMISSION.md) · [Paper choice board](hackathon/emexpress-paper-board.pdf)
 
 [Gemini rubric review](hackathon/reviews/gemini-initial.md) · [Gemini re-score](hackathon/reviews/gemini-follow-up.md) · [Opus demo review](hackathon/reviews/opus-demo.md)
+
+The packaged offline kit, firmware builds, and demo outputs are available from [GitHub Releases](https://github.com/saumilthecode/empath-hackathon/releases).
 
 <details>
 <summary>Read-aloud setup</summary>

@@ -33,7 +33,7 @@ The browser check decoded the actual on-screen QR and joined a separate 390 px b
 ## Set the hardware on the table
 
 - Place the BOX-3 in its stock enclosure with display facing the participant. Keep the Mac behind the devices. Place the joystick where the participant’s resting hand can reach it.
-- Put the joystick and DevKit breadboard on a rigid, nonconductive base. Secure their edges with removable tape or hook-and-loop strips. Keep the jumper leads and solder pads visible for inspection without asking a judge to lift the breadboard.
+- Fit the joystick and DevKit into the removable turtle insert before putting it on the table. Check stick travel and press while someone holds the turtle. The secured breadboard on a rigid, nonconductive base can carry the demo while the insert is being assembled. [Turtle housing plan](../hardware/plush-turtle/README.md)
 - Route both USB cables toward the back of the base. Tape each cable to the base behind its connector to take the pull off the board. Label the Mac ends **BOX** and **STICK**. Keep the keyboard reachable and a spare data cable on the table.
 - Keep read-aloud off during the timed exchange unless the participant chooses it. The projector carries the text. For a voice sample, use a short phrase at conversational volume.
 
