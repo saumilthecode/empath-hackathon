@@ -113,19 +113,17 @@
           </details>
         </section>
 
-        <section class="care-panel care-pulse" id="turtle-pulse" aria-labelledby="turtle-pulse-title" hidden>
-          <div class="care-pulse-header">
-            <h2 id="turtle-pulse-title" tabindex="-1">Pulse</h2>
-            <p id="turtle-pulse-value" hidden></p>
-          </div>
-          <p id="pulse-privacy" class="care-hint">A sustained rise from your resting pulse can offer a private check-in. You choose what to share.</p>
+        <details class="care-settings care-pulse" id="turtle-pulse" hidden>
+          <summary id="turtle-pulse-title">Pulse check-ins</summary>
+          <p id="pulse-privacy" class="care-hint">The turtle can check in if your pulse stays higher than usual. You choose what to share.</p>
+          <p id="turtle-pulse-value" hidden></p>
           <p id="replay-pulse-source" class="care-hint" hidden></p>
           <p id="turtle-pulse-status" class="care-hint" role="status" tabindex="-1"></p>
           <div class="care-buttons" id="turtle-pulse-controls">
             <button type="button" class="secondary-button" id="pulse-toggle" aria-describedby="pulse-privacy">Enable pulse check-ins</button>
             <a id="pulse-setup-link" href="#sensor-setup" hidden>Sensor setup</a>
           </div>
-        </section>
+        </details>
 
         <details class="care-settings">
           <summary>My communication preference</summary>

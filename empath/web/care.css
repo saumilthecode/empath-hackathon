@@ -108,14 +108,6 @@
 
 .care-invitation { background: var(--wash); border-color: var(--green); }
 .care-invitation button { margin-top: 8px; }
-.care-pulse-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
 #turtle-pulse-value {
   color: var(--green-dark);
   font-size: 1.375rem;
@@ -124,7 +116,7 @@
 }
 #turtle-pulse-graph { display: block; width: 100%; height: 72px; margin-block: 8px; }
 .care-pulse .care-hint + .care-hint { margin-top: 4px; }
-.care-pulse > .care-hint:not(:empty) { margin-top: 8px; }
+.care-pulse[open] { padding-bottom: 12px; }
 
 .care-settings { border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .care-settings summary, .care-custom-response summary {

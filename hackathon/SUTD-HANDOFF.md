@@ -14,6 +14,8 @@ Run from the repository. The team-tested Python is 3.13, with the local Whisper 
 
 For setup, use **Operator tools → Connect the turtle’s BOX-3 → Find USB ports**. Choose the identified device and connect. Open **Set up caregiver view** from Quick Words for the handoff. Keep the wearer’s screen private and project only the caregiver window. The [offline recovery kit](OFFLINE-RUNTIME.md) restores local Whisper on another compatible Mac.
 
+The wearer uses the turtle’s touchscreen, microphone and speaker once it is paired. Keep the Mac running for transcription, the check-in decision and generated speech. The two wearer pages on the Mac are the browser fallback. **Pulse check-ins** opens the optional browser controls.
+
 ## What changed
 
 - Wearer navigation uses **Listen** and **Quick Words**. Operator tools hold USB, provider settings, calibration and rehearsal. The caregiver window shows the words the wearer chose to share and lets the caregiver reply.

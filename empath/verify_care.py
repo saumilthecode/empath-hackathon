@@ -90,7 +90,8 @@ def verify_care(browser, url, args, evidence):
             sensor.get_by_role("link", name="Set up pulse check-ins").click()
         child = opened.value
         expect(child).to_have_url(url + "/communicate#turtle-pulse")
-        expect(child.get_by_role("heading", name="Pulse")).to_be_focused()
+        expect(child.locator("#turtle-pulse-title")).to_be_focused()
+        expect(child.get_by_role("button", name="Enable pulse check-ins")).to_be_visible()
     expect(child.get_by_role("heading", name="What do you need?")).to_be_visible()
     expect(child.get_by_role("button", name="Share my message")).to_be_disabled()
     child.set_viewport_size({"width": 320, "height": 775})
@@ -179,6 +180,8 @@ def verify_care(browser, url, args, evidence):
     expect(link).to_be_hidden()
 
     if not args.usb and not manual:
+        expect(child.get_by_role("button", name="Enable pulse check-ins")).to_be_hidden()
+        open_disclosure(child, "#turtle-pulse")
         expect(child.locator("#turtle-pulse-status")).to_have_text("Pulse check-ins are off.")
         child.get_by_role("button", name="Enable pulse check-ins").click()
         expect(child.get_by_role("button", name="Turn off pulse check-ins")).to_be_visible()
@@ -258,6 +261,7 @@ def verify_care(browser, url, args, evidence):
         other = wearer.new_page()
         other.goto(url + "/communicate")
         other.get_by_role("button", name="Set up caregiver view").click()
+        open_disclosure(other, "#turtle-pulse")
         other.get_by_role("button", name="Enable pulse check-ins").click()
         expect(other.get_by_role("alert")).to_contain_text("already enabled on another communication screen")
         child.set_viewport_size({"width": 390, "height": 720})

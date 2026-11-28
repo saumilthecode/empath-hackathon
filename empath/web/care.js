@@ -811,12 +811,13 @@ function initChild() {
   operator.addEventListener("toggle", () => {
     if (operator.open && pulseAvailable && !connection) void mutation("status");
   });
-  const openOperatorLink = () => {
+  const openSettingsLink = () => {
     if (["#operator", "#listen-settings", "#sensor-setup"].includes(location.hash)) operator.open = true;
     if (location.hash === "#sensor-setup") field("sensor-control-settings").open = true;
+    if (location.hash === "#turtle-pulse") field("turtle-pulse").open = true;
   };
-  window.addEventListener("hashchange", openOperatorLink);
-  openOperatorLink();
+  window.addEventListener("hashchange", openSettingsLink);
+  openSettingsLink();
   field("rehearsal-scene").addEventListener("change", (event) => mutation("rehearsal-scene", { scene: event.target.value }));
   field("rehearsal-live").addEventListener("click", () => mutation("rehearsal-live", { enabled: !box?.room_enabled }));
   field("rehearsal-calibrate").addEventListener("click", () => mutation("rehearsal-live", { enabled: true, recalibrate: true }));

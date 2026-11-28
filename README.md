@@ -39,6 +39,8 @@ From the repository on the demo Mac, start the mode needed for the rehearsal.
 
 Open [Operator tools](http://127.0.0.1:8765/communicate#operator), expand **Connect the turtle’s BOX-3**, choose **Find USB ports**, and connect the BOX‑3. On the turtle, tap **Listen**, then **Done** after the other person speaks. Review the question first, then swipe for the transcript and delivery notes. **Ask aloud** plays the question. In **Quick Words**, tap a phrase to speak it. **All Words** lists every option in a fixed order. **Share to Mac** opens a separate confirmation.
 
+After pairing, the wearer can do the demo on the turtle. The Mac stays connected over USB and runs Whisper, the check-in decision tree and speech synthesis. The browser gives the operator setup and diagnostics, the caregiver a place to receive shared requests, and the wearer a backup if the turtle is unavailable. Open **Pulse check-ins** on the browser board when opting in to pulse.
+
 Choose **Set up caregiver view** on Quick Words and open that view in a separate window for the handoff. The wearer can use Quick Words on their own. **Check-in diagnostics** in Operator tools shows the actual model decision, sensor sources and quality, and the resulting phrase suggestions. [Live demo sequence](hackathon/DEMO.md)
 
 The [SUTD handoff](hackathon/SUTD-HANDOFF.md) lists the verified software checks, venue acceptance steps and rollback reference.

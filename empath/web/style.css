@@ -180,13 +180,8 @@ textarea { resize: vertical; }
   color: var(--muted);
 }
 .listening-card .turns:not(:empty) { margin-top: 16px; }
-.listen-lower {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 16px;
-  margin-block: 16px;
-}
-.listen-reply > p { margin-block: 8px; color: var(--muted); }
+.listen-shell .cue { margin-block: 16px; }
+.listen-shell .cue > .card-actions { margin-top: 12px; }
 .listen-shell .clarification { margin-top: 8px; }
 .listen-shell .explanation:not(:empty) { margin-top: 8px; }
 .utility-disclosure { padding-block: 8px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
@@ -254,7 +249,7 @@ dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
 #shared-message { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 720px) {
-  .listen-lower, .workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   :root { --panel-inset: 16px; }
   .shell { width: calc(100% - 32px); }
   .heading { margin-block: 24px 16px; }
