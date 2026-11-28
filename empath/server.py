@@ -14,12 +14,15 @@ import time
 from urllib.parse import parse_qs, urlsplit
 import wave
 
-from box3 import MAX_CAPTURE_BYTES, SAMPLE_RATE
+from box3 import MAX_CAPTURE_BYTES, SAMPLE_RATE, ports as box_ports
+from care_box import CareBoxSession, NOTICE_TEXT, pulse_notice
 from conversation import assist
 from express import ExpressSessions
+from listen_feedback import ListenSettings
 from natural_voice import VOICE_PRESETS
 from talk_box import TalkBox
 from talk_sessions import INVITE_SECONDS, MESSAGE_LIMIT, TalkSessions
+from turtle_checkin import DEMO_BASELINE_BPM, SCENES, rehearsal_checkin
 
 
 STATIC = Path(__file__).with_name("web")
@@ -32,6 +35,7 @@ ROUTES = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/microphone.js": ("microphone.js", "text/javascript; charset=utf-8"),
     "/pulse-ui.js": ("pulse-ui.js", "text/javascript; charset=utf-8"),
+    "/pulse-waveform.js": ("pulse-waveform.js", "text/javascript; charset=utf-8"),
     "/session-export.js": ("session-export.js", "text/javascript; charset=utf-8"),
     "/study": ("study.html", "text/html; charset=utf-8"),
     "/study.js": ("study.js", "text/javascript; charset=utf-8"),
@@ -57,12 +61,13 @@ for need in CARE_OPTIONS["needs"]:
     path = f"care-icons/{need}.png"
     ROUTES[f"/{path}"] = (path, "image/png")
 PULSE_ACTIONS = {"connect", "disconnect", "baseline", "support", "dismiss"}
+PULSE_RESERVED_MESSAGE = "Pulse is in use on a private communication screen."
 EXPRESS_ACTIONS = {"start", "share", "clear", "close", "status", "respond"}
 MAX_BODY_BYTES = 450_000
 TRANSCRIPTION_OPTIONS = {"language": "en", "fp16": False, "temperature": 0, "condition_on_previous_text": False}
 COMMUNICATION_ONLY_MESSAGE = "This session uses letters and symbols. Start the full EMpath app for captions and the sensor."
 COMPANION_ASSETS = frozenset((
-    "/conversation.css", "/conversation.js", "/conversation-mic.js",
+    "/style.css", "/conversation.css", "/conversation.js", "/conversation-mic.js",
     "/care-font/atkinson-next-latin.woff2", "/care-options.json",
     *(path for path in ROUTES if path.startswith("/care-icons/")),
 ))
@@ -120,7 +125,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             token = parse_qs(urlsplit(self.path).query).get("token", [""])[0]
             self.send_json(self.server.express.view(token, care=self.path.startswith("/api/care/")))
         elif self.path == "/api/pulse":
-            self.send_json(self.server.pulse.snapshot())
+            reading = self.server.express.access_pulse(None, self.server.pulse.snapshot, allow_unclaimed=True)
+            self.send_json(reading if reading is not None else
+                           {"state": "reserved", "samples": [], "error": PULSE_RESERVED_MESSAGE})
         elif self.path == "/api/pulse/devices":
             self.send_json({"devices": self.server.pulse.devices()})
         elif self.path == "/api/pulse/bluetooth":
@@ -208,6 +215,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def handle_pulse(self, action):
         pulse = self.server.pulse
+        port_path = None
         if action == "connect":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -220,18 +228,25 @@ class RequestHandler(BaseHTTPRequestHandler):
             except (AttributeError, ValueError):
                 self.send_json({"error": "Choose a USB serial device."}, 400)
                 return
-            pulse.start(port_path)
-        elif action == "disconnect":
-            pulse.stop()
-        elif action == "baseline":
-            if not pulse.set_baseline():
-                self.send_json({"error": "Hold your fingertip still until the pulse estimate is available."}, 409)
-                return
-        elif action == "support":
-            pulse.set_support("manual")
-        elif action == "dismiss":
-            pulse.set_support(None)
-        self.send_json(pulse.snapshot())
+
+        def change_pulse():
+            if action == "connect":
+                pulse.start(port_path)
+            elif action == "disconnect":
+                pulse.stop()
+            elif action == "baseline" and not pulse.set_baseline():
+                raise ValueError("Hold your fingertip still until the pulse estimate is available.")
+            elif action in ("support", "dismiss"):
+                pulse.set_support("manual" if action == "support" else None)
+            return pulse.snapshot()
+
+        try:
+            reading = self.server.express.access_pulse(None, change_pulse, allow_unclaimed=True)
+            if reading is None:
+                raise ValueError(PULSE_RESERVED_MESSAGE)
+            self.send_json(reading)
+        except ValueError as error:
+            self.send_json({"error": str(error)}, 409)
 
     def local_origin(self):
         origin = self.headers.get("Origin")
@@ -398,13 +413,21 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.send_json({"error": str(error)}, 400)
 
     def handle_care(self, action):
-        if action not in {"start", "status", "share", "clear", "close", "context", "respond", "feedback", "pulse", "dismiss-pulse"}:
+        if action not in {"start", "status", "share", "clear", "close", "context", "respond", "feedback",
+                          "pulse", "dismiss-pulse", "box-ports", "box-connect", "box-disconnect", "box-listen", "rehearsal-scene",
+                          "rehearsal-live", "pulse-baseline", "pulse-source"}:
             self.send_json({"error": "Unknown caregiver action."}, 404)
             return
         if not self.local_origin():
             return
-        if self.server.pulse is None and action in ("pulse", "dismiss-pulse"):
+        if self.server.pulse is None and action in ("pulse", "dismiss-pulse", "pulse-baseline", "pulse-source"):
             self.send_json({"error": COMMUNICATION_ONLY_MESSAGE}, 503)
+            return
+        if self.server.model is None and action.startswith("box-"):
+            self.send_json({"error": "Start the full EMpath app to connect the BOX-3."}, 503)
+            return
+        if action == "rehearsal-scene" and not self.server.demo_fusion:
+            self.send_json({"error": "Use the synthetic rehearsal to change replay inputs."}, 503)
             return
         try:
             body = self.session_body()
@@ -412,6 +435,10 @@ class RequestHandler(BaseHTTPRequestHandler):
             if result is None:
                 self.send_json({"error": "That shared item is no longer current."}, 409)
             else:
+                if "pulse_notice" in result:
+                    self.apply_turtle_notice(body["owner"], result)
+                if action in ("respond", "share", "clear", "close"):
+                    self.server.care_box.sync()
                 self.send_json(result)
         except ValueError as error:
             self.send_json({"error": str(error)}, 400)
@@ -425,10 +452,41 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not isinstance(token, str) or len(token) != 48:
             raise ValueError("Open an active caregiver view first.")
         owner_update = partial(sessions.update, token, care=True, read_notice=self.care_pulse_notice)
+        if action in ("status", "box-ports", "box-connect", "box-disconnect", "box-listen", "rehearsal-scene", "rehearsal-live"):
+            state = owner_update("status")
+            if action != "status" and not state["active"]:
+                raise ValueError("Open an active caregiver view first.")
+            box = self.server.care_box
+            if action == "box-ports":
+                return {"ports": box_ports()}
+            if action == "box-connect":
+                box.connect(token, body.get("port"), preference=care_option(body, "preference", "preferences", default=""))
+            elif action == "box-disconnect":
+                box.disconnect(token)
+            elif action == "box-listen":
+                if "enabled" in body and type(body["enabled"]) is not bool:
+                    raise ValueError("Choose whether to enable AI feedback.")
+                box.configure_listen(token, enabled=body.get("enabled"), endpoint=body.get("endpoint"),
+                                     model=body.get("model"), api_key=body.get("api_key", ""),
+                                     preference=body.get("preference"))
+            elif action == "rehearsal-live":
+                enabled = body.get("enabled")
+                if type(enabled) is not bool:
+                    raise ValueError("Choose whether to sample room sound and turtle motion.")
+                box.set_room_monitor(token, enabled, recalibrate=body.get("recalibrate") is True)
+            elif action == "rehearsal-scene":
+                scene = body.get("scene")
+                if not isinstance(scene, str) or (scene and scene not in SCENES):
+                    raise ValueError("Choose a rehearsal scene.")
+                if not sessions.set_sense_scene(token, scene):
+                    return None
+                state["sense_scene"] = scene
+            return {**state, "box": box.snapshot(token)}
         message_id = body.get("message_id")
         if action == "context":
             context = care_option(body, "context", "contexts")
-            return sessions.view(token, care=True) if sessions.set_context(token, context) else None
+            observation = care_option(body, "observation", "observations") if "observation" in body else None
+            return sessions.view(token, care=True) if sessions.set_context(token, context, observation) else None
         if action == "respond":
             text = None
             if body.get("response") == "custom":
@@ -452,8 +510,21 @@ class RequestHandler(BaseHTTPRequestHandler):
             if not sessions.attach_pulse(token, enabled, self.server.pulse.reset_care_calibration):
                 return None
             return owner_update("status")
+        if action in ("pulse-baseline", "pulse-source"):
+            pulse = self.server.pulse
+            if action == "pulse-baseline":
+                if not sessions.access_pulse(token, pulse.set_baseline):
+                    raise ValueError("Enable pulse check-ins and hold still for a stable reading first.")
+            else:
+                paired = self.server.care_box.snapshot(token)["ready"]
+                select_source = partial(self.select_care_pulse, body.get("source"), paired=paired)
+                if not sessions.access_pulse(token, select_source, allow_unclaimed=paired):
+                    raise ValueError("Pair the turtle or enable pulse check-ins on this screen first.")
+            return owner_update("status")
         if action == "dismiss-pulse":
-            if not sessions.dismiss_pulse(token, self.server.pulse.clear_private_invitation):
+            if not self.server.care_box.dismiss_checkin(token) and not sessions.dismiss_pulse(
+                token, self.server.pulse.clear_private_invitation,
+            ):
                 return None
             return owner_update("status")
         if action != "share":
@@ -470,15 +541,57 @@ class RequestHandler(BaseHTTPRequestHandler):
         details = {"need": need, "preference": preference or None}
         return owner_update("share", text, details=details, include_observation=body.get("include_checkin") is True)
 
+    def select_care_pulse(self, source, *, paired):
+        pulse = self.server.pulse
+        if source == "replay" and self.server.demo_fusion:
+            reading = pulse.snapshot()
+            if reading["port"] and not (reading.get("simulated") or reading["box_integrated"]):
+                raise ValueError("Disconnect the separate pulse reader before starting replay.")
+            pulse.start("synthetic")
+        elif source == "live":
+            if not (paired and pulse.use_box()) and pulse.snapshot()["port"] == "synthetic":
+                pulse.stop()
+        else:
+            raise ValueError("Choose live pulse or the labeled demo replay.")
+        return True
+
     def care_pulse_notice(self):
-        if self.server.pulse is None:
-            return None
-        pulse = self.server.pulse.snapshot()
-        if pulse["support_reason"] == "button":
-            return "button"
-        if pulse["support_reason"] != "baseline":
-            return None
-        return "rehearsal" if pulse.get("simulated") else "pulse"
+        return pulse_notice(self.server.pulse.snapshot()) if self.server.pulse is not None else None
+
+    def apply_turtle_notice(self, owner, state):
+        notice = state["pulse_notice"]
+        live = self.server.care_box.live_status(owner)
+        box = state.get("box")
+        if box is None:
+            box = self.server.care_box.snapshot(owner)
+        attached = box.get("attached")
+        if self.server.pulse is not None and (attached or live is not None or state["pulse_enabled"]):
+            reading = self.server.express.access_pulse(owner, self.server.pulse.snapshot,
+                                                      allow_unclaimed=bool(attached))
+            if reading is None:
+                state["pulse_notice"] = notice = None
+            else:
+                names = ("state", "port", "simulated", "box_available", "box_integrated", "quality", "pulse_bpm", "baseline_bpm")
+                state["pulse_reading"] = {name: reading.get(name) for name in names}
+                state["pulse_reading"]["samples"] = reading["samples"][::2]
+        if self.server.demo_fusion or live is not None or attached:
+            state["turtle_rehearsal"] = None
+            state["demo_pulse_reference"] = DEMO_BASELINE_BPM if self.server.demo_fusion else None
+        if live is not None:
+            state["turtle_rehearsal"], state["pulse_notice"] = live
+            return
+        summary = NOTICE_TEXT.get(notice, "")
+        if self.server.demo_fusion:
+            scene = state["sense_scene"]
+            if scene:
+                decision = rehearsal_checkin(scene, raised=notice == "rehearsal")
+                state["turtle_rehearsal"] = decision
+                if notice == "rehearsal":
+                    if decision["action"] == "none":
+                        state["pulse_notice"], summary = None, ""
+                    elif decision["action"] == "sound":
+                        summary = "The replay shows a louder room."
+        self.server.care_box.set_private_notice(owner, summary)
 
 
 def voice_preset(body):
@@ -542,13 +655,18 @@ def prepare_box_pcm(pcm):
     return np.clip(audio * gain, -1, 1), metrics
 
 
-def transcribe_box(model, lock, pcm):
+def transcribe_box(model, lock, pcm, *, analyze_delivery=False):
     if model is None:
         raise ValueError("Start the full EMpath app for BOX-3 microphone input.")
     audio, signal = prepare_box_pcm(pcm)
     if audio is None:
         return "", signal
-    return transcribe(model, lock, audio), signal
+    transcript = transcribe(model, lock, audio)
+    if transcript and analyze_delivery:
+        from listen_acoustics import listen_acoustics
+
+        signal["delivery"] = listen_acoustics(audio, transcript, recorded_rms=signal["rms"])
+    return transcript, signal
 
 
 def companion_qr(url):
@@ -670,9 +788,11 @@ class EMpathServer(ThreadingHTTPServer):
 
     def service_actions(self):
         self.talk_box.expire()
+        self.care_box.expire()
+        self.care_box.update_turtle()
 
 
-def main(*, pulse_factory=None, default_port=8765):
+def main(*, pulse_factory=None, default_port=8765, demo_fusion=False):
     parser = argparse.ArgumentParser(description="Run EMpath on this computer.")
     parser.add_argument("--port", type=int, default=default_port)
     parser.add_argument("--model", default="tiny.en", choices=("tiny.en", "base.en", "small.en"))
@@ -693,9 +813,16 @@ def main(*, pulse_factory=None, default_port=8765):
         server.model_name = None if args.communication_only else args.model
         server.inference_lock = threading.Lock()
         server.pulse = pulse
+        server.demo_fusion = demo_fusion
         server.express = ExpressSessions()
         server.talk = TalkSessions()
-        server.talk_box = TalkBox(server.talk, partial(transcribe_box, model, server.inference_lock), BOX_PHRASES)
+        transcribe_clip = partial(transcribe_box, model, server.inference_lock)
+        server.talk_box = TalkBox(server.talk, transcribe_clip, BOX_PHRASES)
+        clear_invitation = pulse.clear_private_invitation if pulse is not None else None
+        server.care_box = TalkBox(CareBoxSession(server.express, CARE_OPTIONS, BOX_PHRASES, pulse=pulse,
+                                                clear_invitation=clear_invitation),
+                                  partial(transcribe_clip, analyze_delivery=True), BOX_PHRASES, transcript_limit=160,
+                                  listen_settings=ListenSettings.from_environment())
         suffix = "/communicate (communication only)" if args.communication_only else ""
         try:
             with companion_listener(args.companion_bind, args.companion_port, server.talk, server.talk_box.sync) as origin:
@@ -708,6 +835,7 @@ def main(*, pulse_factory=None, default_port=8765):
             pass
         finally:
             server.talk_box.disconnect()
+            server.care_box.disconnect()
             if pulse is not None:
                 pulse.stop()
 

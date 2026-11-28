@@ -1,5 +1,9 @@
+import { drawPulseWaveform } from "/pulse-waveform.js";
+
 const connectButton = document.getElementById("pulse-button");
 const pulseStatus = document.getElementById("pulse-status");
+const deviceTools = document.getElementById("pulse-device-tools");
+const pulseHelp = document.getElementById("pulse-help");
 const device = document.getElementById("pulse-device");
 const scan = document.getElementById("pulse-scan");
 const pulseError = document.getElementById("pulse-error");
@@ -14,8 +18,8 @@ const express = document.getElementById("pulse-express");
 const dismiss = document.getElementById("pulse-dismiss");
 const graph = document.getElementById("pulse-graph");
 const stateLabels = {
-  idle: "Ready to connect over USB.",
-  connecting: "Connecting to the pulse sensor…",
+  idle: "Sensor disconnected",
+  connecting: "Connecting to sensor…",
   disconnecting: "Disconnecting…",
 };
 let reading = { state: "idle", samples: [] };
@@ -24,6 +28,7 @@ let requestNumber = 0;
 let wirelessDevices = [];
 let usbDevices = [];
 let scanning = false;
+let manualPause = false;
 
 function renderDevices() {
   const selected = device.value || reading.port;
@@ -69,53 +74,25 @@ async function scanBluetooth() {
   }
 }
 
-function drawPulse() {
-  if (graph.hidden || !graph.clientWidth) return;
-  const pixelRatio = window.devicePixelRatio || 1;
-  const width = graph.clientWidth;
-  const height = graph.clientHeight;
-  graph.width = Math.round(width * pixelRatio);
-  graph.height = Math.round(height * pixelRatio);
-  const ctx = graph.getContext("2d");
-  ctx.scale(pixelRatio, pixelRatio);
-  ctx.fillStyle = "#edf5ee";
-  ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = "#d5dfd8";
-  ctx.beginPath();
-  for (let row = 1; row < 4; row++) {
-    const y = row * height / 4;
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-  }
-  ctx.stroke();
-
-  const samples = reading.samples;
-  if (samples.length < 2) return;
-  const lowest = Math.min(...samples);
-  const highest = Math.max(...samples);
-  const padding = Math.max(6, (60 - highest + lowest) / 2);
-  const range = highest - lowest + 2 * padding;
-  ctx.strokeStyle = "#164b38";
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  for (const [index, sample] of samples.entries()) {
-    const x = (360 - samples.length + index) * (width - 1) / 359;
-    const y = height - 3 - (sample - lowest + padding) * (height - 6) / range;
-    if (index) ctx.lineTo(x, y);
-    else ctx.moveTo(x, y);
-  }
-  ctx.stroke();
-}
-
 function render() {
   const streaming = reading.state === "streaming";
+  const reserved = reading.state === "reserved";
+  const integrated = Boolean(reading.box_integrated);
   const pairing = reading.state === "connecting" && device.value.startsWith("ble:");
-  const message = streaming ? (reading.simulated ? "Rehearsal mode. Synthetic pulse is streaming." :
-    `${reading.source} connected. Live optical waveform.`) :
+  const recent = reading.samples.slice(-80);
+  const pinned = streaming && !reading.simulated && recent.length === 80 &&
+    (recent.every(sample => sample === 4095) || recent.every(sample => sample === 0));
+  const flat = streaming && !reading.simulated && reading.samples.length === 360 &&
+    Math.max(...reading.samples) - Math.min(...reading.samples) < 8 && reading.quality === "adjust";
+  const message = reserved ? "Pulse check-ins are active in another Quick Words tab." :
+    streaming ? (reading.simulated ? "Synthetic pulse replay" : `Live pulse from ${reading.source}`) :
     pairing ? "Connecting over Bluetooth. Enter the pairing code if macOS asks." :
-    reading.simulated && reading.state === "idle" ? "Rehearsal mode. Connect to a synthetic pulse." :
+    reading.simulated && reading.state === "idle" ? "Synthetic pulse ready to connect" :
     reading.error || stateLabels[reading.state];
   if (message !== pulseStatus.textContent) pulseStatus.textContent = message;
+  connectButton.hidden = integrated || reserved;
+  deviceTools.hidden = integrated || reserved;
+  pulseHelp.hidden = reserved;
   connectButton.disabled = ["connecting", "disconnecting"].includes(reading.state);
   connectButton.textContent = streaming ? "Disconnect" : "Connect";
   device.disabled = streaming || connectButton.disabled;
@@ -123,21 +100,25 @@ function render() {
   scan.hidden = Boolean(reading.simulated);
   graph.hidden = !streaming;
   detail.hidden = !streaming;
-  value.textContent = reading.pulse_bpm ? `${reading.pulse_bpm} bpm` :
+  value.textContent = pinned ? "Pulse input is at its limit. Check the signal wire and 3.3 V power." :
+    reading.pulse_bpm ? `${reading.pulse_bpm} bpm` :
+    flat ? "Pulse signal is nearly flat. Check fingertip contact and the signal wire." :
     reading.quality === "adjust" ? "Adjust fingertip and hold still" : "Hold fingertip still to measure";
   baseline.textContent = reading.baseline_bpm ? `${reading.baseline_bpm} bpm` : "Unset";
+  calibrate.hidden = integrated;
   calibrate.disabled = !reading.pulse_bpm;
   calibrate.textContent = reading.baseline_bpm ? "Set new baseline" : "Set baseline";
-  notice.hidden = !reading.support_reason;
-  const prompt = reading.support_reason === "baseline" ?
+  const reason = manualPause ? "manual" : reading.support_reason;
+  notice.hidden = !reason;
+  const prompt = reason === "baseline" ?
     (reading.simulated ? "The rehearsal signal stayed above baseline. Open a private draft to continue the rehearsal." :
       "Your pulse has stayed above your baseline. Would you like help communicating?") : "Pause whenever you're ready.";
-  if (reading.support_reason && noticeText.textContent !== prompt) noticeText.textContent = prompt;
-  if (reading.support_reason) {
-    const reason = reading.support_reason === "baseline" ? (reading.simulated ? "rehearsal" : "baseline") : "manual";
-    express.href = `/express#${reason}`;
+  if (reason && noticeText.textContent !== prompt) noticeText.textContent = prompt;
+  if (reason) {
+    const draftContext = reason === "baseline" ? (reading.simulated ? "rehearsal" : "baseline") : "manual";
+    express.href = `/express#${draftContext}`;
   }
-  drawPulse();
+  drawPulseWaveform(graph, reading.samples);
 }
 
 function showPulseError(message) {
@@ -169,22 +150,37 @@ async function refreshPulse(action) {
     }
     reading = snapshot;
     render();
-    if (reading.support_reason || ["connecting", "streaming", "disconnecting"].includes(reading.state)) {
-      timer = setTimeout(refreshPulse, 250);
-    }
+    const active = reading.support_reason || ["connecting", "streaming", "disconnecting"].includes(reading.state);
+    if (active || !document.hidden) timer = setTimeout(refreshPulse, active ? 250 : 1200);
   } catch {
     if (request !== requestNumber) return;
     reading = { state: "error", samples: [], error: "Could not reach the local pulse reader. Try connecting again." };
     render();
+    if (!document.hidden) timer = setTimeout(refreshPulse, 1200);
   }
 }
 
-connectButton.addEventListener("click", () => refreshPulse(reading.state === "streaming" ? "disconnect" : "connect"));
+connectButton.addEventListener("click", () => {
+  if (!reading.box_integrated) refreshPulse(reading.state === "streaming" ? "disconnect" : "connect");
+});
 device.addEventListener("focus", refreshDevices);
 scan.addEventListener("click", scanBluetooth);
 calibrate.addEventListener("click", () => refreshPulse("baseline"));
-support.addEventListener("click", () => refreshPulse("support"));
-dismiss.addEventListener("click", () => refreshPulse("dismiss"));
-window.addEventListener("resize", drawPulse);
+support.addEventListener("click", () => {
+  manualPause = true;
+  render();
+});
+dismiss.addEventListener("click", () => {
+  if (manualPause) {
+    manualPause = false;
+    render();
+  } else {
+    refreshPulse("dismiss");
+  }
+});
+window.addEventListener("resize", () => drawPulseWaveform(graph, reading.samples));
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshPulse();
+});
 refreshPulse();
 refreshDevices();

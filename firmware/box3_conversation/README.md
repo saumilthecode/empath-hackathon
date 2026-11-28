@@ -1,13 +1,19 @@
 # EMpath on the ESP32-S3-BOX-3
 
-The BOX-3 uses its built-in touchscreen, dual microphones and speaker over one USB data cable. The Mac hosts the conversation and handles transcription and speech synthesis. The firmware does not use the expansion dock or Wi-Fi.
+The BOX-3 uses its built-in touchscreen, dual microphones, speaker and motion sensor over one USB data cable. The Mac handles transcription and speech synthesis. The Bread dock exposes **G9** for the PulseSensor’s grey `S` wire. Connect purple `+` to `3V3` and blue `−` to `GND`.
+
+Pair from **Connect the turtle’s BOX-3** in EMexpress. On the turtle, tap **Listen** and **Done** to process a short clip. Swipe through the full transcript, delivery notes and clarification. **Ask aloud** plays the question. **Quick words** opens the green board and each tile speaks a phrase through the built-in speaker. **All words** lists every phrase in a stable order. **Share to Mac** opens a separate confirmation. [Turtle assembly and rehearsal](../../hardware/plush-turtle/README.md)
+
+Sensing starts with the paired turtle. The device shows a single short highlight when an invitation opens the board. **Not now** dismisses it. Four prioritized words can change with the context each time the board opens. **Use fixed order** in **All words** keeps the short board fixed until the device restarts or the user chooses **Use suggestions**.
+
+Open **Pulse** in Quick Words and enable pulse check-ins to verify the **Live G9 sensor** label. Hold a fingertip lightly on the optical face and choose **Set resting baseline** once the estimate settles. The waveform also appears under **Captions and sensor** while the turtle remains paired. The rehearsal server can switch to **Use pulse replay** and return to **Use live G9 pulse** from the same panel.
 
 ## Build and upload
 
-Use Arduino-ESP32 4.0.0, Adafruit GFX Library 1.12.6, and ArduinoJson 7.4.2. Build from the workspace root.
+Use Arduino-ESP32 4.0.0 and the pinned libraries below. Build from the workspace root.
 
 ```sh
-arduino-cli lib install 'Adafruit GFX Library@1.12.6' 'ArduinoJson@7.4.2'
+arduino-cli lib install 'Adafruit GFX Library@1.12.6' 'ArduinoJson@7.4.2' 'DHT sensor library@1.4.6'
 make box3-conversation
 arduino-cli board list
 arduino-cli upload --fqbn 'esp32:esp32:esp32s3box:USBMode=hwcdc' \
@@ -19,23 +25,33 @@ Use the data port on the handheld unit. Identify the specific BOX-3 port before 
 
 ## On-device check
 
-1. Open the Mac conversation page and connect its BOX-3 control to the same port. The screen should switch from **Connect EMpath on the Mac** to conversation controls.
-2. Send a phrase from the other participant. **Read words** shows the original wording. **Clarify** asks the Mac to prepare a private question.
-3. Use **Review draft** to page through the proposed message. **Original** opens the source words, and **Explanation** appears when there is a language note. If a clip supplied the words, the screen says **Recorded words** and asks you to check the transcript. A result with no proposed message opens under **Review words**. For a draft, choose **Review & send**, then **Share** to send it. A changed draft must be reviewed again. For text the BOX font cannot display, use the Mac to review the exact wording.
-4. Open **Use mic**. **My words** requests help composing. **Their words** requests help clarifying. Record for up to eight seconds. **Stop** holds the clip on the BOX, **Use clip** sends it to the Mac, and **Discard** clears the local clip. The BOX mute button gates the microphone.
-5. Tap **Hear aloud** to hear the selected original or draft through the BOX speaker. For a private draft, tap **Play** on the confirmation screen. The selected words are visible during playback. **Stop** interrupts playback. Disconnect or close the session and check that the screen clears.
-6. Open **Quick words** and choose **Too loud**, **More time**, **Break**, **Water**, **Help**, or **I'm okay**. This prepares a private draft. Follow the review and share steps to send it.
+1. In EMexpress, connect the BOX‑3 under **Connect the turtle’s BOX-3**. The display should show **Listen**, **Quick words**, and **Pulse**.
+2. Tap **Listen** and briefly speak near the BOX‑3. Choose **Done** and look for the suggested question at the top of the review when a question is warranted. Swipe to read the transcript and any tone suggestion. **Ask aloud** uses the built-in speaker. **Cancel** during recording or processing returns Home. The BOX mute button gates the microphone.
+3. Tap **Quick words** and a message to hear it. Open **All words** to reach both pages, and select **Use fixed order** if you want the four tiles to stay in the same positions as the context changes. To send the spoken phrase to the caregiver, choose **Share to Mac**, then **Share**.
+4. Open **Pulse** and watch the live reading settle with steady fingertip contact. Lift your finger and check that the current BPM disappears. For the two-port recovery, spare-board and mounted checks, follow the [plush acceptance steps](../../hardware/plush-turtle/README.md#usb-recovery-and-mounted-pulse-checks).
 
-The prototype BOX-3 passed the USB handshake, touchscreen clarification and sharing, and audible playback. Test speech recognition in the room where you will demo. The pin and controller mappings follow the [Espressif BOX-3 BSP](https://github.com/espressif/esp-bsp/tree/master/bsp/esp-box-3) and [BOX-3 mainboard schematic](https://github.com/espressif/esp-box/blob/master/hardware/SCH_ESP32-S3-BOX-3_V1.0/SCH_ESP32-S3-BOX-3-MB_V1.1_20230808.pdf).
+The prototype BOX-3 passed the USB handshake, touchscreen clarification and sharing, and audible playback. The pin and controller mappings follow the [Espressif BOX-3 BSP](https://github.com/espressif/esp-bsp/tree/master/bsp/esp-box-3) and [BOX-3 mainboard schematic](https://github.com/espressif/esp-box/blob/master/hardware/SCH_ESP32-S3-BOX-3_V1.0/SCH_ESP32-S3-BOX-3-MB_V1.1_20230808.pdf).
 
 ## USB protocol
 
-Newline-delimited JSON runs on native USB CDC at a nominal 115200. The host sends `{"state":"probe"}` and the BOX replies with `event:ready`, the touch I²C address, and I²S, codec and mute flags. The host sends `state:ready` with `incoming`, `draft`, `draft_id`, `transcript`, `explanation`, boolean `recorded`, `status` and `capture_revision`. A private review can have source words and an explanation with an empty `draft`. Its `draft_id`, when present, allows **Dismiss** to clear the review. The revision advances when the Mac finishes handling a clip. Send `state:keepalive` every two seconds and `state:idle` when disconnecting. The BOX clears the active view after eight seconds without a host heartbeat.
+Newline-delimited JSON runs on native USB CDC at a nominal 115200. The host sends `{"state":"probe"}` and the BOX replies with `event:ready`, the touch I²C address, and I²S, codec and mute flags. After that handshake, the Mac can recover the same USB vendor, product, and serial number on a changed device path when the match is unique. The host sends `state:ready` with `incoming`, `draft`, `draft_id`, `transcript`, `explanation`, boolean `recorded`, `status` and `capture_revision`. A private review can have source words and an explanation with an empty `draft`. Its `draft_id`, when present, allows **Dismiss** to clear the review. The revision advances when the Mac finishes handling a clip. Send `state:keepalive` every two seconds and `state:idle` when disconnecting. The BOX clears the active view after eight seconds without a host heartbeat.
 
 **Clarify** emits `event:clarify`. **Share** and **Discard draft** emit `event:share` and `event:discard` with the reviewed `draft_id`. **Hear aloud** emits `event:hear` with `target:incoming` or `target:draft`.
 
 **Quick words** emits `event:phrase` with `key` set to `too_loud`, `more_time`, `break`, `water`, `help`, or `okay`. The host returns a private draft with a new `draft_id`.
 
+For an active invitation, the host sends `checkin_id` and `checkin_text` in `state:ready`. **Not now** emits `event:care_dismiss` and the current `checkin_id`. For a reply awaiting feedback, the ready packet includes `feedback_id`. **That helped** and **Still need help** emit `event:care_feedback` with that ID as `response_id` and `feedback` set to `helped` or `more`.
+
 After **Use clip**, the BOX sends `event:audio_begin` with `mode:compose` or `mode:clarify` and `rate:16000`. It follows with `event:audio_chunk` JSON messages containing base64 `pcm`, then `event:audio_end` with the total decoded `bytes`.
 
 The host replies to requested playback with `audio:begin`, `audio:chunk`, and `audio:end`. Number the begin record `seq:0` and increment the number for each subsequent record. Wait for `event:audio_ack` with the matching `seq` before sending the next record. The BOX acknowledges a retry of its most recent record without using its data again. Each decoded chunk is at most 1024 bytes of 16-bit signed mono little-endian PCM. Host playback clips have a ten-second limit and are buffered in RAM before the speaker plays.
+
+The host sets `care_mode: true` in its ready packet for the caregiver flow. In that mode a detected accelerometer sends one `event:motion` record per 50 collected samples, with `activity_mg` giving the sum of absolute axis changes per sample in milli-g. Firmware pauses these reads during recording, uploading and playback. The host forgets motion readings after two seconds. The readout tracks the device’s movement. [Espressif BSP](https://github.com/espressif/esp-bsp/tree/master/bsp/esp-box-3)
+
+The firmware advertises `quick_words:true` in its ready record. The host includes the four ordered `quick_words` keys in each ready state. Tapping a tile emits `event:quick_speak` with its `key`. The Mac returns the spoken phrase as a private draft and starts the normal acknowledged playback stream. A Listen result carries `listen_review:true`, the transcript, measured delivery in `explanation`, and a proposed question in `draft`. The host sends the short suggestion as `listen_feedback` and the tentative display label as `listen_tone`. `feedback_source` is `ai`, `local`, or `fallback`. The updated `capture_revision` opens the scrollable result. [Mac API setup](../../README.md#listen-feedback-api)
+
+The host sends `state:monitor_room` with `enabled:true` when the turtle pairs. The BOX‑3 sends approximately two `event:room` levels per second as `dbfs_x10`. It measures AC RMS from the microphone and sends only the level. The Mac renews sampling while paired, including when the browser is idle. An independent four-second timeout stops on-device room sampling if the Mac stops renewing it. The physical mute switch and intentional capture, upload and playback pause sampling. The Mac compares the live level with the quiet baseline.
+
+The firmware advertises `pulse:true` and emits `event:pulse` in caregiver mode. Each batch has `last_ms` and a `samples` array of `[age_ms, adc_count]` pairs ordered oldest first, with a final age of zero. The Mac uses the device timestamps for pulse estimation. Recording, audio transfer and playback pause the feed briefly.
+
+The optional HW‑507 uses `G12` and the HW‑485 A0 uses `G10` on the BOX‑3‑BREAD adapter. HW‑485 D0 can connect to `G11` as a separate threshold indicator. Use 3.3 V signals and a shared ground. The BOX‑3 reports available readings in `event:environment` as tenths of °C, tenths of percent relative humidity, analog activity in ADC counts, and sampled transitions on D0. The external sound channels use the room-monitor control and mute switch. The built-in mic still supplies speech clips and the main EMsense sound level, including when A0 clips. Find the module readouts under **Connect the turtle’s BOX‑3**.

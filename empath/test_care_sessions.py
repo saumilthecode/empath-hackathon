@@ -57,6 +57,22 @@ class CareSessionTests(unittest.TestCase):
         self.assertEqual(self.share(observation="pulse")["observation"], "pulse")
         self.assertNotIn("pulse_enabled", self.sessions.view(first["viewer"], care=True))
 
+    def test_caregiver_observation_stays_in_its_view(self):
+        owner, viewer = self.first["owner"], self.first["viewer"]
+        self.assertFalse(self.sessions.set_context(owner, "noisy", "covered_ears"))
+        self.assertTrue(self.sessions.set_context(viewer, "noisy", "covered_ears"))
+        self.assertEqual(self.sessions.view(viewer, care=True)["caregiver_observation"], "covered_ears")
+        self.assertEqual(self.sessions.view(self.second["viewer"], care=True)["caregiver_observation"], "")
+        child = self.sessions.update(owner, "status", care=True)
+        self.assertEqual(child["context"], "noisy")
+        self.assertNotIn("caregiver_observation", child)
+        self.assertIsNone(child["message"])
+        self.assertTrue(self.sessions.set_context(viewer, "noisy"))
+        self.assertEqual(self.sessions.view(viewer, care=True)["caregiver_observation"], "covered_ears")
+        self.assertTrue(self.sessions.set_context(viewer, "play"))
+        view = self.sessions.view(viewer, care=True)
+        self.assertEqual((view["context"], view["caregiver_observation"]), ("play", ""))
+
     def test_button_notice_cannot_be_shared_as_a_pulse_observation(self):
         first = self.first
         self.assertTrue(self.sessions.attach_pulse(first["owner"], True, self.clear_invitation))
@@ -112,7 +128,7 @@ class CareSessionTests(unittest.TestCase):
             self.assertIsNone(old["pulse_notice"])
             read_notice.assert_not_called()
             self.assertIsNone(self.share(observation="pulse")["observation"])
-            self.assertEqual(self.clear_invitation.call_count, 2)
+            self.assertEqual(self.clear_invitation.call_count, 3)
 
 
 if __name__ == "__main__":

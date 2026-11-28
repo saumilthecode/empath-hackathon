@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f8f4">
-  <title>EMpath · Live social subtitles</title>
+  <meta name="theme-color" content="#f2f6f2">
+  <title>EMpath live captions</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -13,19 +13,21 @@
 <body>
   <header class="masthead">
     <div class="shell masthead-content">
-      <a href="/" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
-      <nav class="top-links" aria-label="Workspace"><a href="/" aria-current="page">Understand</a><a href="/express" target="_blank" rel="noopener">Express</a><a href="/study">Listener study</a></nav>
+      <a href="#title" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
+      <nav class="top-links" aria-label="Main navigation">
+        <a href="#title" aria-current="page">Captions</a>
+        <a href="/communicate">Quick Words</a>
+        <a href="/conversation">Conversation</a>
+      </nav>
     </div>
   </header>
   <main class="shell">
     <section class="heading" aria-labelledby="title">
-      <h1 id="title">Live social subtitles</h1>
-      <p>Read the conversation as it happens, with optional cues about how words were said. Speech is processed locally.</p>
-      <a class="secondary-button care-entry" href="/communicate" target="_blank" rel="noopener">Open child and caregiver demo</a>
-      <a class="secondary-button care-entry" href="/conversation">Two-way conversation</a>
+      <h1 id="title" tabindex="-1">Live captions</h1>
+      <p>Speech stays on this Mac.</p>
     </section>
 
-    <section class="controls" aria-label="Listening controls">
+    <section class="card controls" aria-label="Listening controls">
       <button id="listen" class="primary" type="button"><span class="record-icon" aria-hidden="true"></span><span id="listen-label">Start listening</span></button>
       <label class="input-label" for="input">Microphone <select id="input"><option value="">System default</option></select></label>
       <label class="cue-toggle"><input id="show-cues" type="checkbox" checked> Show cues</label>
@@ -48,7 +50,7 @@
           <h2 id="transcript-title">Conversation</h2>
           <div class="card-actions"><button type="button" id="export" class="quiet" disabled>Save session</button><button type="button" id="clear" class="quiet" disabled>Clear</button></div>
         </div>
-        <p id="empty" class="empty">Captions appear after each phrase.</p>
+        <p id="empty" class="empty">Start listening to see captions.</p>
         <div id="turns" class="turns" role="log" aria-label="Live captions" aria-relevant="additions" tabindex="0"></div>
         <details class="comparison clip-controls">
           <summary>Study recording</summary>
@@ -71,7 +73,7 @@
           </dl>
           <p id="explanation" class="explanation"></p>
           <div id="clarification" class="clarification" hidden>
-            <h3>Suggested clarification</h3><p id="clarification-text"></p>
+            <h3>You could ask</h3><p id="clarification-text"></p>
           </div>
           <details class="comparison">
             <summary>Text-only comparison</summary>
@@ -89,12 +91,12 @@
         </div>
       </aside>
       <section class="card pulse" aria-labelledby="pulse-title">
-        <div class="card-header"><h2 id="pulse-title">EMband pulse sensor</h2><button class="secondary-button" id="pulse-button" type="button" disabled>Connect</button></div>
-        <div class="card-actions pulse-device">
+        <div class="card-header"><h2 id="pulse-title">Pulse</h2><button class="secondary-button" id="pulse-button" type="button" disabled>Connect</button></div>
+        <div class="card-actions pulse-device" id="pulse-device-tools">
           <label class="input-label" for="pulse-device">Sensor device <select id="pulse-device"><option value="">Auto-detect USB</option></select></label>
           <button id="pulse-scan" class="quiet" type="button">Find Bluetooth</button>
         </div>
-        <p id="pulse-status" class="empty" role="status">Ready to connect over USB.</p>
+        <p id="pulse-status" class="empty" role="status">Sensor disconnected</p>
         <p id="pulse-error" class="error" role="alert" hidden></p>
         <canvas id="pulse-graph" aria-hidden="true" hidden></canvas>
         <div id="pulse-detail" hidden>
@@ -104,9 +106,14 @@
           </dl>
           <div class="card-actions"><button id="pulse-calibrate" class="secondary-button" type="button" disabled>Set baseline</button></div>
         </div>
+        <p class="pulse-help" id="pulse-help"><a href="/communicate#turtle-pulse" target="_blank" rel="noopener">Set up pulse check-ins</a></p>
       </section>
       </div>
     </div>
+    <nav class="page-links" aria-label="More tools">
+      <a href="/express">Text draft</a>
+      <a href="/study">Listener study</a>
+    </nav>
   </main>
 </body>
 </html>

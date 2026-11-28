@@ -3,22 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f6ef">
-  <title>EMsense · Caregiver view</title>
+  <meta name="theme-color" content="#f2f6f2">
+  <title>EMpath · Caregiver view</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/care.css">
   <script type="module" src="/care.js"></script>
 </head>
 <body data-care-role="caregiver">
-  <header class="care-header">
-    <div class="shell care-bar">
-      <div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMsense</div>
+  <header class="masthead">
+    <div class="shell masthead-content">
+      <div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</div>
       <p id="connection-status" class="status" role="status" tabindex="-1">Connecting…</p>
     </div>
   </header>
   <main class="shell care-shell">
-    <div class="care-heading"><h1>Caregiver view</h1></div>
+    <div class="heading care-heading"><h1>Caregiver view</h1></div>
     <p id="incoming-message" class="sr-only" role="status"></p>
     <div id="caregiver-session" class="care-layout" hidden>
       <section class="care-panel care-projection" aria-labelledby="confirmed-title">
@@ -30,7 +30,7 @@
             <p id="shared-preference" class="care-hint" hidden></p>
           </div>
           <div class="care-respond">
-            <h3>Suggested support</h3>
+            <h3>Reply to the child</h3>
             <div class="care-buttons" id="response-options"></div>
             <details class="care-custom-response" id="reply-custom">
               <summary>Reply in my own words</summary>
@@ -48,12 +48,19 @@
           <h2 id="activity-title">Activity</h2>
           <label for="context">What is happening now?</label>
           <select id="context"></select>
+          <div id="notice-entry" hidden>
+            <label for="caregiver-observation">What did you notice?</label>
+            <select id="caregiver-observation" aria-describedby="observation-scope"></select>
+            <p id="observation-scope" class="care-hint">This observation stays in the caregiver view.</p>
+          </div>
           <button type="button" id="save-context" class="secondary-button">Share activity</button>
           <p id="activity" class="care-hint" role="status"></p>
+          <p id="saved-observation" class="care-hint" role="status"></p>
         </section>
-        <section class="care-note" aria-labelledby="possible-title">
+        <section class="care-panel care-note" aria-labelledby="possible-title">
           <h2 id="possible-title">How to check in</h2>
           <p id="checkin-suggestion"></p>
+          <p class="care-hint" id="preference-suggestion" hidden></p>
           <p class="care-observation" id="observation" role="status" hidden></p>
         </section>
       </div>

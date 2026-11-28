@@ -1,8 +1,16 @@
+from collections import deque
 import secrets
-from threading import RLock
+from threading import Event, RLock, Thread
+from time import monotonic
 
-from conversation import assist
+from care_box import NOTICE_TEXT, pulse_notice
+from conversation import assist, clear_reply
+from listen_feedback import DISPLAY_WORD_LIMIT, HISTORY_LIMIT, STYLE_GUIDANCE, TONE_LABELS, ListenSettings, display_word_count, request_feedback
 from talk_sessions import MESSAGE_LIMIT
+from turtle_checkin import DEMO_BASELINE_BPM, DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
+
+
+LISTEN_REPLY_BUDGET_SECONDS = 9.5
 
 
 def last_received(state):
@@ -14,23 +22,80 @@ def last_received(state):
     return "", ""
 
 
+def describe_delivery(features):
+    span = features.get("pitch_span")
+    pace = features.get("words_per_second")
+    cues = []
+    if span is not None:
+        description = "Pitch was fairly even" if span < 2.5 else "Pitch rose and fell"
+        cues.append(f"{description}, over about {span:g} semitones.")
+    if pace is not None:
+        cues.append(f"Speech rate was about {pace:g} words per second.")
+    silence = features.get("longest_pause_ms", 0)
+    if silence >= 320:
+        cues.append(f"There was a quiet gap of about {silence / 1000:.1f} seconds.")
+    return " ".join(cues) or "The clip did not give a clear reading of the delivery."
+
+
+def listen_review(result, features, context):
+    from cues import literal_sentiment
+
+    explanation = result["explanation"]
+    question = result["draft"]
+    if clear_reply(result["source"]):
+        return explanation, ""
+    if literal_sentiment(result["source"]) == "Positive":
+        span, pace = features.get("pitch_span"), features.get("words_per_second")
+        flat_and_slow = span is not None and span < 2.5 and pace is not None and pace <= 2.5
+        different_context = bool(context) and literal_sentiment(context) == "Negative"
+        if flat_and_slow or different_context:
+            explanation = "The words sound approving. More than one reading is possible here."
+            if different_context:
+                explanation += " The previous turn mentioned a problem."
+            question = "Does that work for you?"
+        elif not question:
+            explanation = "The words express approval."
+    if explanation.startswith("These are the original words."):
+        explanation = "You can ask for clearer wording if any part is unclear."
+    return explanation, question or "Could you say that another way?"
+
+
 class TalkBox:
     """Attach a USB BOX-3 to one participant at a time."""
 
-    def __init__(self, sessions, transcribe, phrases):
+    def __init__(self, sessions, transcribe, phrases, *, transcript_limit=None, listen_settings=None):
         self.sessions = sessions
         self.transcribe = transcribe
         self.phrases = phrases
+        self.transcript_limit = transcript_limit
         self.lock = RLock()
         self.token = None
         self.bridge = None
         self.draft = None
         self.capture = None
         self.capture_revision = 0
+        self.capture_id = 0
+        self.connection_generation = None
         self.voice = None
+        self.listen_defaults = listen_settings or ListenSettings()
+        self.listen_settings = self.listen_defaults
+        self.listen_preference = ""
+        self.listen_history = deque(maxlen=HISTORY_LIMIT)
+        self.listen_worker = None
         self.status = ""
+        self.private_notice = ""
+        self.notice_id = ""
+        self.monitor_room = False
+        self.room_requested = True
+        self.room_renewal = 0
+        self.room_checked = 0
+        self.checkin = PrivateCheckIn()
+        self.pulse_display = None
+        self.live_decision = None
+        self.live_notice = None
+        self.quick_words = DEFAULT_QUICK_WORDS
 
-    def connect(self, token, port, *, voice=None):
+    def connect(self, token, port, *, voice=None, preference=""):
         try:
             from box3 import BoxBridge
         except ImportError as error:
@@ -41,15 +106,33 @@ class TalkBox:
             if self.bridge and self.token != token:
                 raise ValueError("The BOX-3 is paired to the other conversation view.")
             if self.bridge:
+                if not self.bridge.snapshot()["ready"]:
+                    self.monitor_room = False
                 self.bridge.start(port)
                 self.voice = voice
                 return
-            bridge = BoxBridge(lambda event: self.event(bridge, token, event))
+            pulse_link = self.sessions.pulse_link(token) if self.transcript_limit is not None else None
+            bridge = BoxBridge(lambda event: self.event(bridge, token, event), pulse_reader=pulse_link)
             self.bridge, self.token = bridge, token
-            self.status = "Use the touchscreen to choose an action."
+            self.status = "" if self.transcript_limit is not None else "Use the touchscreen to choose an action."
+            self.private_notice = ""
+            self.notice_id = ""
+            self.monitor_room = False
+            self.room_requested = True
+            self.room_renewal = 0
+            self.room_checked = 0
+            self.checkin = PrivateCheckIn()
+            self.pulse_display = None
+            self.live_decision = self.live_notice = None
+            self.quick_words = DEFAULT_QUICK_WORDS
             self.capture = None
             self.capture_revision = 0
+            self.capture_id = 0
+            self.connection_generation = None
             self.voice = voice
+            self.listen_settings = self.listen_defaults
+            self.listen_history.clear()
+            self.listen_preference = preference
             try:
                 bridge.start(port)
             except ValueError:
@@ -62,12 +145,28 @@ class TalkBox:
                 raise ValueError("Pair the BOX-3 with this view first.")
             self.voice = voice
 
+    def configure_listen(self, token, *, preference=None, enabled=None, endpoint=None, model=None, api_key=""):
+        with self.lock:
+            if not self.bridge or self.token != token:
+                raise ValueError("Connect the turtle before changing Listen feedback.")
+            if preference is not None and (not isinstance(preference, str) or preference not in STYLE_GUIDANCE):
+                raise ValueError("Choose a saved communication preference.")
+            if enabled is not None:
+                self.listen_settings = self.listen_settings.update(enabled=enabled, endpoint=endpoint,
+                                                                  model=model, api_key=api_key)
+            if preference is not None:
+                self.listen_preference = preference
+
     def disconnect(self, token=None):
         with self.lock:
             if self.bridge is None or (token is not None and token != self.token):
                 return
             bridge = self.bridge
             self.bridge, self.token, self.draft = None, None, None
+            self.listen_settings = self.listen_defaults
+            self.listen_history.clear()
+            self.listen_preference = ""
+            self.monitor_room = False
             bridge.send_state({"state": "idle"})
             bridge.stop()
 
@@ -75,8 +174,111 @@ class TalkBox:
         with self.lock:
             if not self.bridge or self.token != token:
                 return {"attached": False, "ready": False}
-            return {"attached": True, **self.bridge.snapshot(), "status": self.status,
-                    "draft": dict(self.draft) if self.draft else None, "capture": self.capture}
+            state = {"attached": True, **self.bridge.snapshot(), "status": self.status,
+                     "draft": dict(self.draft) if self.draft else None, "capture": self.capture,
+                     "room_enabled": self.monitor_room}
+            if self.transcript_limit is not None:
+                state["listen_settings"] = self.listen_settings.public()
+            return state
+
+    def set_room_monitor(self, token, enabled, *, recalibrate=False):
+        with self.lock:
+            if not self.bridge or self.token != token:
+                raise ValueError("Pair the BOX-3 with this view first.")
+            if enabled:
+                hardware = self.bridge.snapshot()["hardware"]
+                if not hardware.get("room_monitor") or not hardware.get("motion"):
+                    raise ValueError("Connect a BOX-3 with the current turtle firmware.")
+            if not self.bridge.set_room_monitor(enabled, reset=recalibrate) and enabled:
+                raise ValueError("The BOX-3 disconnected. Reconnect and try again.")
+            self.room_requested = enabled
+            self.monitor_room = enabled
+            self.room_renewal = monotonic()
+            if not enabled or recalibrate:
+                self.checkin = PrivateCheckIn()
+                self.live_decision = self.live_notice = None
+                state = self.sessions.action(token, "status")
+                self._set_private_notice(state, "", DEFAULT_QUICK_WORDS)
+
+    def live_status(self, token):
+        with self.lock:
+            if not self.bridge or self.token != token or not self.monitor_room:
+                return None
+            return self.live_decision, self.live_notice
+
+    def update_turtle(self):
+        with self.lock:
+            now = monotonic()
+            if self.transcript_limit is None or not self.bridge or now - self.room_checked < 0.25:
+                return
+            self.room_checked = now
+            sensors = self.bridge.snapshot()
+            if not sensors["ready"]:
+                if self.connection_generation is not None:
+                    self._clear_turtle_transport()
+                    self.monitor_room = False
+                return
+            if sensors.get("hardware", {}).get("pulse"):
+                self.sessions.publish_pulse_display(self.token, self._publish_pulse_display)
+            if not self.monitor_room:
+                return
+            if now - self.room_renewal >= 1:
+                self.bridge.set_room_monitor(True)
+                self.room_renewal = now
+            state = self.sessions.action(self.token, "sensing")
+            if not state["active"]:
+                return
+            pulse = self.sessions.pulse_reading(self.token)
+            pulse_event = pulse_notice(pulse)
+            context = state["context"]
+            room = sensors["room"] or {"sound": None, "sound_delta_db": None, "calibrated": False, "status": "waiting"}
+            decision = live_checkin(raised=pulse_event in ("pulse", "rehearsal"), motion_mg=sensors["motion_mg"],
+                                    room=room, playing=context == "play", noisy=context == "noisy")
+            self.live_decision = {**decision, "pulse_bpm": pulse.get("pulse_bpm"),
+                                  "pulse_baseline": pulse.get("baseline_bpm"),
+                                  "pulse_live": bool(pulse.get("port")) and not pulse.get("simulated"),
+                                  "source": "Live BOX-3"}
+            invitation = self.checkin.observe(decision["action"], now)
+            if pulse_event == "button":
+                self.live_notice = "button"
+            elif invitation == "sound":
+                self.live_notice = "sound"
+            elif invitation == "general" and pulse_event in ("pulse", "rehearsal"):
+                self.live_notice = pulse_event
+            else:
+                self.live_notice = None
+            self._set_private_notice(state, NOTICE_TEXT.get(self.live_notice, ""), decision["quick_words"])
+
+    def _clear_turtle_transport(self):
+        self.draft = self.capture = None
+        self.capture_id = 0
+        self.private_notice = self.notice_id = ""
+        self.status = ""
+        self.quick_words = DEFAULT_QUICK_WORDS
+        self.checkin = PrivateCheckIn()
+        self.pulse_display = None
+        self.live_decision = self.live_notice = None
+
+    def _publish_pulse_display(self, reading):
+        source, status, bpm, baseline = "", "Waiting for pulse samples", 0, 0
+        if reading.get("state") == "streaming":
+            source = "Live G9 sensor" if reading.get("box_integrated") else "Live pulse sensor"
+            if reading.get("quality") == "stable":
+                bpm = reading.get("pulse_bpm") or 0
+            baseline = reading.get("baseline_bpm") or 0
+            if reading.get("simulated"):
+                source = "Synthetic replay"
+                baseline = DEMO_BASELINE_BPM
+                status = "Simulated pulse"
+            elif bpm:
+                status = "Steady reading"
+            elif reading.get("quality") == "adjust":
+                status = "Adjust fingertip contact"
+            elif reading.get("samples"):
+                status = "Hold a fingertip still"
+        packet = {"state": "pulse_status", "source": source, "status": status, "bpm": bpm, "baseline_bpm": baseline}
+        if packet != self.pulse_display and self.bridge.send_state(packet):
+            self.pulse_display = packet
 
     def sync(self):
         with self.lock:
@@ -93,13 +295,55 @@ class TalkBox:
             if self.bridge and not self.sessions.action(self.token, "status")["active"]:
                 self.disconnect(self.token)
 
+    def set_private_notice(self, token, notice):
+        with self.lock:
+            if self.bridge and self.token == token and not self.monitor_room:
+                self._set_private_notice(self.sessions.action(token, "status"), notice, DEFAULT_QUICK_WORDS)
+
+    def _set_private_notice(self, state, notice, words):
+        if not state["active"] or (notice == self.private_notice and words == self.quick_words):
+            return
+        if not notice:
+            self.notice_id = ""
+        elif not self.private_notice:
+            self.notice_id = secrets.token_hex(12)
+        self.private_notice, self.quick_words = notice, words
+        self.publish(state)
+
+    def dismiss_checkin(self, token):
+        with self.lock:
+            if not self.bridge or self.token != token or not self.notice_id:
+                return False
+            if self.monitor_room:
+                self.checkin.dismiss()
+                self.live_notice = None
+            elif not self.sessions.dismiss_checkin(token):
+                return False
+            if self.monitor_room:
+                self.sessions.dismiss_checkin(token)
+            self.status = "Check-in dismissed."
+            self._set_private_notice(self.sessions.action(token, "status"), "", self.quick_words)
+            return True
+
     def publish(self, state):
         incoming, _ = last_received(state)
         draft = self.draft or {}
         self.bridge.send_state({"state": "ready", "incoming": incoming, "draft": draft.get("text", ""),
                                 "draft_id": draft.get("id", ""), "transcript": draft.get("source", ""),
                                 "explanation": draft.get("explanation", ""), "recorded": draft.get("recorded", False),
-                                "status": self.status, "capture_revision": self.capture_revision})
+                                "listen_feedback": draft.get("feedback", ""),
+                                "listen_tone": draft.get("tone_label", ""),
+                                "draft_capture_id": draft.get("capture_id", 0),
+                                "feedback_source": draft.get("feedback_source", ""),
+                                "listen_review": draft.get("listen", False),
+                                "care_mode": self.transcript_limit is not None,
+                                "checkin_id": self.notice_id,
+                                "checkin_text": self.private_notice,
+                                "quick_words": self.quick_words if self.transcript_limit is not None else (),
+                                "feedback_id": state.get("feedback_id", ""),
+                                "status": self.private_notice if not draft and self.private_notice else self.status,
+                                "capture_revision": self.capture_revision,
+                                "capture_id": self.capture_id})
 
     def share_draft(self, token, draft_id, text):
         with self.lock:
@@ -119,14 +363,40 @@ class TalkBox:
 
     def event(self, bridge, token, event):
         action = event["event"]
+        cancelled = event.get("cancelled")
+        capture_id = event.get("capture_id", 0)
+        deadline = monotonic() + LISTEN_REPLY_BUDGET_SECONDS
         with self.lock:
-            if self.bridge is not bridge:
+            if not self.capture_current(bridge, cancelled):
                 return
             state = self.sessions.action(token, "status")
             if not state["active"]:
                 self.disconnect(token)
                 return
             incoming, context = last_received(state)
+            if action == "audio_cancel":
+                if capture_id and self.capture_id == capture_id:
+                    self.capture = None
+                    self.capture_id = 0
+                    if self.draft and self.draft.get("capture_id") == capture_id:
+                        if self.draft["listen"] and self.listen_history and self.listen_history[-1] == self.draft["source"]:
+                            self.listen_history.pop()
+                        self.draft = None
+                    self.status = "Clip canceled."
+                    self.publish(state)
+                return
+            if self.transcript_limit is not None and action == "care_dismiss":
+                if not (event["checkin_id"] == self.notice_id and self.dismiss_checkin(token)):
+                    self.publish(state)
+                return
+            if self.transcript_limit is not None and action == "care_feedback":
+                if state.get("feedback_id") == event["response_id"] and self.sessions.leave_feedback(
+                    token, event["response_id"], event["feedback"],
+                ):
+                    self.status = "Feedback shared with caregiver."
+                    state = self.sessions.action(token, "status")
+                self.publish(state)
+                return
             if action in ("share", "discard"):
                 if not self.draft or self.draft["id"] != event.get("draft_id"):
                     self.status = "Review the current draft first."
@@ -146,61 +416,172 @@ class TalkBox:
                 self.publish(state)
                 return
             if action in ("ready", "record"):
+                if action == "ready" and self.transcript_limit is not None:
+                    hardware_state = bridge.snapshot()
+                    if not self.capture_current(bridge):
+                        return
+                    generation = hardware_state.get("connection_generation")
+                    if generation is not None and generation != self.connection_generation:
+                        if self.connection_generation is not None:
+                            self._clear_turtle_transport()
+                            bridge.send_state({"state": "idle"})
+                        self.connection_generation = generation
                 self.publish(state)
+                if action == "ready" and self.transcript_limit is not None and self.room_requested:
+                    hardware = hardware_state["hardware"]
+                    if hardware.get("quick_words") and hardware.get("room_monitor") and hardware.get("motion"):
+                        self.monitor_room = bridge.set_room_monitor(True)
+                        self.room_renewal = monotonic()
                 return
             if action == "phrase" and event.get("key") in self.phrases:
                 text = self.phrases[event["key"]]
                 self.finish_draft(bridge, token, text, text, "Review the draft before sharing.")
                 return
             speech = incoming if event.get("target") == "incoming" else (self.draft or {}).get("text")
-            voice = self.voice
-            if event.get("target") is None and not speech:
+            if action == "quick_speak" and self.transcript_limit is not None:
+                speech = QUICK_SPEECH.get(event["key"])
+                if not speech:
+                    return
+                self.dismiss_checkin(token)
+                self.finish_draft(bridge, token, speech, speech, "Say it again or share it.")
+            elif event.get("target") is None and not speech:
                 speech = incoming
+            prior = self.listen_history[-1] if self.listen_history else incoming
+            voice = self.voice
+        signal = None
         try:
-            if action == "hear" and speech:
-                from box3 import synthesize_pcm
+            if action in ("hear", "quick_speak") and speech:
+                from box3 import synthesize_pcm, synthesize_quick_pcm
 
-                pcm = synthesize_pcm(speech, voice=voice)
+                pcm = (synthesize_quick_pcm if action == "quick_speak" else synthesize_pcm)(speech, voice=voice)
                 with self.lock:
-                    still_attached = self.bridge is bridge and self.sessions.action(token, "status")["active"]
+                    still_attached = self.capture_current(bridge) and self.sessions.action(token, "status")["active"]
                 if still_attached and not bridge.send_audio(pcm):
                     raise ValueError("Audio did not reach the BOX-3. Try Hear aloud again.")
                 return
             if action == "audio":
                 source, signal = self.transcribe(event["pcm"])
                 with self.lock:
-                    if self.bridge is not bridge:
+                    if not self.capture_current(bridge, cancelled):
                         return
-                    self.capture = signal
                 if not source:
                     if signal.get("reason") == "low activity":
                         raise ValueError("Clip too quiet. Speak near the BOX-3 or type on the Mac.")
                     raise ValueError("No words recognized. Try again or type on the Mac.")
                 mode = "clarify" if event["mode"] == "clarify" else "express"
-                context = ""
+                context = prior[:MESSAGE_LIMIT] if mode == "clarify" else ""
+                if mode == "express" and self.transcript_limit is not None:
+                    text = source.strip()
+                    if len(text) > self.transcript_limit:
+                        self.finish_draft(bridge, token, "", text, "Record a shorter clip to share.", captured=True,
+                                          capture_id=capture_id, signal=signal, cancelled=cancelled)
+                    else:
+                        self.finish_draft(bridge, token, text, text, "Review the draft before sharing.", captured=True,
+                                          capture_id=capture_id, signal=signal, cancelled=cancelled)
+                    return
             elif action == "clarify" and incoming:
                 source, mode = incoming, "clarify"
             else:
                 return
             result = assist(mode, source[:MESSAGE_LIMIT], context)
             draft = result["draft"]
+            explanation = result["explanation"]
+            listen = action == "audio" and mode == "clarify" and self.transcript_limit is not None
+            if listen:
+                self.finish_listen(bridge, token, source, result, signal, context, capture_id, cancelled, deadline)
+                return
             if len(draft) > MESSAGE_LIMIT:
                 draft = result["source"] if mode == "express" else ""
             status = "Review the draft before sharing." if draft else "Read the words on your screen."
-            self.finish_draft(bridge, token, draft, result["source"], status, explanation=result["explanation"],
-                              captured=action == "audio", expected=(incoming, context) if action == "clarify" else None)
+            self.finish_draft(bridge, token, draft, result["source"], status, explanation=explanation,
+                              captured=action == "audio", expected=(incoming, context) if action == "clarify" else None,
+                              capture_id=capture_id, signal=signal if action == "audio" else None, cancelled=cancelled)
         except (OSError, RuntimeError, ValueError) as error:
             message = str(error) if isinstance(error, ValueError) else "Audio unavailable. Try again or type on the Mac."
             with self.lock:
-                if self.bridge is bridge:
+                if self.capture_current(bridge, cancelled):
                     self.status = message
                     if action == "audio":
                         self.capture_revision += 1
+                        self.capture_id = capture_id
+                        self.capture = signal
                     self.sync()
 
-    def finish_draft(self, bridge, token, text, source, status, *, explanation="", captured=False, expected=None):
+    def capture_current(self, bridge, cancelled=None):
+        return (self.bridge is bridge and (cancelled is None or not cancelled.is_set())
+                and bridge.is_current_event())
+
+    def _listen_suggestion(self, bridge, cancelled, deadline, settings, **evidence):
+        completed = Event()
+        suggestion = None
+
+        def fetch():
+            nonlocal suggestion
+            try:
+                suggestion = request_feedback(settings, **evidence)
+            finally:
+                completed.set()
+
         with self.lock:
-            if self.bridge is not bridge:
+            if (not self.capture_current(bridge, cancelled) or monotonic() >= deadline
+                    or (self.listen_worker and self.listen_worker.is_alive())):
+                return None
+            self.listen_worker = Thread(target=fetch, daemon=True, name="empath-listen-feedback")
+            self.listen_worker.start()
+        # The serial dispatcher can process the next tap promptly after cancellation or deadline.
+        while self.capture_current(bridge, cancelled):
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                break
+            if completed.wait(timeout=min(0.05, remaining)) and monotonic() <= deadline:
+                return suggestion
+        return None
+
+    def finish_listen(self, bridge, token, transcript, result, signal, context, capture_id, cancelled, deadline):
+        with self.lock:
+            if not self.capture_current(bridge, cancelled):
+                return
+            state = self.sessions.action(token, "status")
+            if not state["active"]:
+                return
+            settings = self.listen_settings
+            preference = self.listen_preference
+            history = tuple(self.listen_history)
+        source = result["source"]
+        features = signal.get("delivery", {})
+        feedback, question = listen_review(result, features, context)
+        delivery = describe_delivery(features)
+        feedback_source = "local"
+        direct_reply = clear_reply(source)
+        tone = "straightforward" if direct_reply else "unclear"
+        if display_word_count(question) > 12:
+            question = "Could you say that another way?"
+        if display_word_count(TONE_LABELS[tone], feedback, question) > DISPLAY_WORD_LIMIT:
+            feedback = "Read their exact words below."
+        use_ai = settings.enabled and not direct_reply
+        suggestion = None
+        if use_ai:
+            reply, _ = last_received(state)
+            suggestion = self._listen_suggestion(bridge, cancelled, deadline, settings, transcript=source,
+                                                 features=features, history=history, reply=reply,
+                                                 activity=state.get("activity"), preference=preference)
+        with self.lock:
+            if not self.capture_current(bridge, cancelled):
+                return
+            if use_ai and settings is self.listen_settings and preference == self.listen_preference:
+                if suggestion:
+                    feedback, question, tone = suggestion
+                    feedback_source = "ai"
+                else:
+                    feedback_source = "fallback"
+            self.finish_draft(bridge, token, question, transcript, "Read the words on your screen.", captured=True,
+                              explanation=delivery, feedback=feedback, feedback_source=feedback_source, tone=tone,
+                              capture_id=capture_id, signal=signal, cancelled=cancelled)
+
+    def finish_draft(self, bridge, token, text, source, status, *, explanation="", captured=False, expected=None,
+                     feedback="", feedback_source="", tone="", capture_id=0, signal=None, cancelled=None):
+        with self.lock:
+            if not self.capture_current(bridge, cancelled):
                 return
             state = self.sessions.action(token, "status")
             if not state["active"]:
@@ -212,6 +593,13 @@ class TalkBox:
             self.status = status
             if captured:
                 self.capture_revision += 1
+                self.capture_id, self.capture = capture_id, signal
+            if feedback_source:
+                self.listen_history.append(source)
             self.draft = {"text": text, "source": source, "id": secrets.token_hex(12),
-                          "explanation": explanation, "recorded": captured}
+                          "explanation": explanation, "recorded": captured, "capture_id": capture_id,
+                          "listen": bool(feedback_source),
+                          "feedback": feedback, "feedback_source": feedback_source}
+            if feedback_source:
+                self.draft.update(tone=tone, tone_label=TONE_LABELS[tone])
             self.publish(state)

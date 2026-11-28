@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f8f4">
-  <title>EMpath · Express yourself</title>
+  <meta name="theme-color" content="#f2f6f2">
+  <title>EMpath · Text draft</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/express.js"></script>
@@ -13,13 +13,16 @@
   <header class="masthead">
     <div class="shell masthead-content">
       <a href="/" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
-      <nav class="top-links" aria-label="Workspace"><a href="/">Understand</a><a href="/express" aria-current="page">Express</a><a href="/study">Listener study</a></nav>
+      <nav class="top-links" aria-label="Main navigation">
+        <a href="/">Captions</a>
+        <a href="/communicate">Quick Words</a>
+        <a href="/conversation">Conversation</a>
+      </nav>
     </div>
   </header>
-  <main class="shell study-shell">
+  <main class="shell">
     <section class="heading" aria-labelledby="express-title">
-      <h1 id="express-title">Express yourself</h1>
-      <p>Tell the other person what you meant or what would help you keep talking.</p>
+      <h1 id="express-title">Write a message</h1>
     </section>
 
     <div id="private-checkin" class="clarification express-checkin" hidden>
@@ -27,13 +30,14 @@
       <button type="button" id="no-assistance" class="quiet">No assistance needed</button>
     </div>
 
+    <div class="workspace">
     <section class="card study-card" aria-labelledby="draft-title">
       <h2 id="draft-title">Private draft</h2>
       <p class="empty">Only the text you choose to share appears in the partner view.</p>
       <div class="express-phrases" id="suggestions" aria-label="Suggested phrases"></div>
       <form id="express-form" class="study-form">
         <label for="draft">Your message</label>
-        <textarea id="draft" rows="3" maxlength="280" placeholder="Use your own words or choose a phrase."></textarea>
+        <textarea id="draft" rows="3" maxlength="280"></textarea>
         <label for="guidance">What would help? <span class="optional">Optional, shared with your message</span></label>
         <input id="guidance" type="text" maxlength="160" placeholder="e.g. Give me a minute before replying.">
         <div class="card-actions">
@@ -61,6 +65,7 @@
       <p id="shared-message" class="clarification" hidden></p>
       <p id="partner-response" class="empty" role="status" hidden></p>
     </section>
+    </div>
   </main>
 </body>
 </html>

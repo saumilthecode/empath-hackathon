@@ -1,6 +1,10 @@
 #include <Arduino.h>
 
-constexpr uint8_t pulsePin = 1;
+#ifndef EMPATH_PULSE_PIN
+#define EMPATH_PULSE_PIN 9
+#endif
+
+constexpr uint8_t pulsePin = EMPATH_PULSE_PIN;
 constexpr uint8_t buttonPin = 6;
 constexpr uint8_t indicatorPin = 4;
 constexpr uint32_t sampleIntervalMs = 10;

@@ -37,11 +37,40 @@ class PulseSignalTests(unittest.TestCase):
                 data[tail] = 1500 + noise * np.random.default_rng(1).standard_normal(sum(tail))
                 self.assertEqual(reading(self.times, data), (None, "adjust"))
 
+    def test_spike_filter_recovers_a_repeating_pulse_and_rejects_noise(self):
+        times = np.arange(780) / 65
+        for seed, bpm_expected in ((4, 84), (75, None), (144, None)):
+            with self.subTest(seed=seed):
+                random = np.random.default_rng(seed)
+                data = 2000 + random.normal(0, 16, len(times))
+                if bpm_expected is not None:
+                    data += waveform(bpm_expected, times, amplitude=21) - 1500
+                spikes = random.choice(len(times), 9, replace=False)
+                data[spikes] += random.choice((-360, 360), len(spikes))
+                bpm, quality = reading(times, data)
+                if bpm_expected is None:
+                    self.assertEqual((bpm, quality), (None, "adjust"))
+                else:
+                    self.assertEqual(quality, "stable")
+                    self.assertAlmostEqual(bpm, bpm_expected, delta=2)
+
+    def test_recent_noise_clears_a_valid_older_pulse(self):
+        times = np.arange(780) / 65
+        noise = np.random.default_rng(26).normal(0, 16, len(times))
+        data = 2000 + noise + np.where(times < 9, waveform(84, times, amplitude=42) - 1500, 0)
+        self.assertEqual(reading(times, data), (None, "adjust"))
+
     def test_short_clipping_at_end_of_window_is_rejected(self):
         data = waveform(100, self.times)
         data[self.times >= 11.6] = 4095
         self.assertLess(np.mean(data == 4095), 0.05)
         self.assertEqual(reading(self.times, data), (None, "adjust"))
+
+    def test_railed_input_is_reported_during_initial_collection(self):
+        times = self.times[:80]
+        for level in (0, 3, 4092, 4095):
+            self.assertEqual(reading(times, np.full_like(times, level)), (None, "adjust"))
+        self.assertEqual(reading(times, waveform(75, times, 3)), (None, "gathering"))
 
     def test_contact_loss_suppresses_an_imminent_automatic_invitation(self):
         times = np.arange(3801) / 100
@@ -120,6 +149,30 @@ class FakePulsePort:
 
 
 class PulseRecordTests(unittest.TestCase):
+    def test_box_pulse_uses_device_timing_and_clears_a_paused_signal(self):
+        reader = PulseReader()
+        connection = object()
+        times = np.arange(1200) / 100
+        values = np.rint(waveform(75, times)).astype(int)
+        clock = 0
+        with patch("pulse.time.monotonic", side_effect=lambda: clock):
+            for first in range(0, len(values), 12):
+                last = first + 11
+                clock = times[last] + (0.08 if first % 24 == 0 else 0)
+                tick = (0xFFFFFFF0 + 10 * last) & 0xFFFFFFFF
+                batch = [(10 * (last - i), int(values[i])) for i in range(first, last + 1)]
+                reader.feed_box(connection, "turtle", tick, batch)
+            current = reader.snapshot()
+            self.assertEqual(current["quality"], "stable")
+            self.assertAlmostEqual(current["pulse_bpm"], 75, delta=2)
+            self.assertTrue(reader.set_baseline())
+
+            clock += 1
+            paused = reader.snapshot()
+            self.assertIsNone(paused["pulse_bpm"])
+            self.assertEqual(paused["baseline_bpm"], current["pulse_bpm"])
+            self.assertEqual(paused["samples"], [])
+
     def test_reset_drops_an_in_flight_estimate_without_waiting_on_it(self):
         reader = PulseReader()
         reader.last_poll = time.monotonic()

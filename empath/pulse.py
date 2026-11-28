@@ -14,6 +14,7 @@ ESPRESSIF_NATIVE_USB_ID = (0x303A, 0x1001)
 BOX_REPLY = re.compile(rb"LCD [A-Za-z0-9]+ frames=\d+")
 EMBAND_REPLY = b"EMPATH EMBAND 1"
 MAX_RECORD_BYTES = 64
+BOX_PULSE_SOURCE = "BOX-3 GPIO9"
 
 
 def available_ports():
@@ -21,6 +22,8 @@ def available_ports():
 
 
 class PulseReader:
+    resting_reference_bpm = None
+
     def __init__(self):
         self.lock = threading.Lock()
         self.samples = deque(maxlen=360)
@@ -39,23 +42,39 @@ class PulseReader:
         self.support_reason = None
         self.above_baseline_since = None
         self.baseline_alerted = False
+        self.next_estimate = 0
+        self.box_stream = None
+        self.box_port = None
+        self.box_clock = None
+        self.box_last_input = 0
+        self.box_enabled = True
 
     def devices(self):
-        return [{"path": port.device, "label": port.product or port.description or "USB serial device"}
+        with self.lock:
+            box_port = self.box_port
+        return [{"path": port.device, "label": BOX_PULSE_SOURCE if port.device == box_port else
+                 port.product or port.description or "USB serial device"}
                 for port in available_ports()]
 
     def snapshot(self):
         with self.lock:
             self.last_poll = time.monotonic()
+            self._expire_box_signal_locked(self.last_poll)
             return {
                 "state": self.state, "error": self.error, "samples": list(self.samples),
                 "source": self.source, "port": self.port, "pulse_bpm": self.pulse_bpm,
                 "quality": self.quality, "baseline_bpm": self.baseline_bpm, "support_reason": self.support_reason,
+                "box_available": self.box_port is not None,
+                "box_integrated": self.source == BOX_PULSE_SOURCE,
             }
 
     def start(self, port_path):
         with self.lock:
+            if self.box_port is not None and port_path in (None, self.box_port):
+                self._select_box_locked()
+                return
             if self.reader is None:
+                self._clear_source_locked()
                 self.stop_requested.clear()
                 self.state = "connecting"
                 self.error = None
@@ -69,14 +88,73 @@ class PulseReader:
                 self.state = "disconnecting"
                 self.stop_requested.set()
             else:
+                if self.source == BOX_PULSE_SOURCE:
+                    self.box_enabled = False
+                    self._clear_source_locked()
                 self.state = "idle"
                 self.error = None
 
+    def use_box(self):
+        with self.lock:
+            if self.box_port is None:
+                return False
+            self._select_box_locked()
+            return True
+
+    def _select_box_locked(self):
+        self.box_enabled = True
+        if self.reader is not None:
+            self.state = "disconnecting"
+            self.stop_requested.set()
+        elif self.source != BOX_PULSE_SOURCE:
+            self.state, self.error = "connecting", None
+
+    def feed_box(self, stream, port, tick, batch):
+        """Receive one timestamped batch on the turtle's shared USB link."""
+        now = time.monotonic()
+        with self.lock:
+            if self.box_stream is not stream:
+                if self.source == BOX_PULSE_SOURCE:
+                    self._clear_source_locked()
+                self.box_stream, self.box_port = stream, port
+                self.box_enabled = True
+                self.box_clock = None
+            if self.reader is not None or not self.box_enabled:
+                return
+            if self.source != BOX_PULSE_SOURCE or self.port != port:
+                self._clear_source_locked()
+                self.source, self.port, self.state, self.error = BOX_PULSE_SOURCE, port, "streaming", None
+            end = now
+            if self.box_clock is not None:
+                previous_tick, previous_end = self.box_clock
+                delta = (tick - previous_tick) & 0xFFFFFFFF
+                if delta == 0:
+                    return
+                if delta <= 3000:
+                    end = previous_end + delta / 1000
+            self.box_last_input = now
+            self.box_clock = (tick, end)
+            samples = [(end - age / 1000, value) for age, value in batch]
+            if self.window and not 0 < samples[0][0] - self.window[-1][0] <= 0.25:
+                self._clear_signal_locked(keep_baseline=True)
+            estimate = self._record_locked(samples, now)
+        self._finish_estimate(estimate, now)
+
+    def detach_box(self, stream):
+        with self.lock:
+            if stream is not self.box_stream:
+                return
+            self.box_stream = self.box_port = self.box_clock = None
+            if self.source == BOX_PULSE_SOURCE or (self.reader is None and self.state == "connecting"):
+                self._clear_source_locked()
+                self.state = "idle"
+
     def set_baseline(self):
         with self.lock:
+            self._expire_box_signal_locked(time.monotonic())
             if self.state != "streaming" or self.pulse_bpm is None:
                 return False
-            self.baseline_bpm = self.pulse_bpm
+            self.baseline_bpm = self.resting_reference_bpm or self.pulse_bpm
             self.above_baseline_since = None
             self.baseline_alerted = False
             if self.support_reason == "baseline":
@@ -94,15 +172,46 @@ class PulseReader:
 
     def reset_care_calibration(self):
         with self.lock:
-            self.estimate_generation += 1
-            self.samples.clear()
-            self.window.clear()
-            self.baseline_bpm = self.pulse_bpm = None
-            self.quality = "gathering"
-            self.above_baseline_since = None
-            self.baseline_alerted = False
-            if self.support_reason in ("baseline", "button"):
-                self.support_reason = None
+            self._clear_signal_locked()
+
+    def _expire_box_signal_locked(self, now):
+        if self.source == BOX_PULSE_SOURCE and self.samples and now - self.box_last_input > 0.75:
+            self._clear_signal_locked(keep_baseline=True)
+
+    def _clear_signal_locked(self, *, keep_baseline=False):
+        self.estimate_generation += 1
+        self.samples.clear()
+        self.window.clear()
+        self.pulse_bpm = None
+        if not keep_baseline:
+            self.baseline_bpm = None
+        self.quality = "gathering"
+        self.next_estimate = 0
+        self.above_baseline_since = None
+        self.baseline_alerted = False
+        if self.support_reason in ("baseline", "button"):
+            self.support_reason = None
+
+    def _clear_source_locked(self):
+        self._clear_signal_locked()
+        self.source = self.port = self.support_reason = self.box_clock = None
+
+    def _record_locked(self, samples, now):
+        self.samples.extend(value for _, value in samples)
+        self.window.extend(samples)
+        cutoff = self.window[-1][0] - 12
+        while self.window[0][0] < cutoff:
+            self.window.popleft()
+        if now >= self.next_estimate:
+            self.next_estimate = now + 1
+            return tuple(self.window), self.estimate_generation
+        return None
+
+    def _finish_estimate(self, estimate, now):
+        if estimate is not None:
+            window, generation = estimate
+            bpm, quality = estimate_pulse(window)
+            self.update_estimate(bpm, quality, now, generation=generation)
 
     def read_board(self, port_path):
         error = None
@@ -118,12 +227,7 @@ class PulseReader:
             with self.lock:
                 self.error = error if not self.stop_requested.is_set() else None
                 self.state = "error" if self.error else "idle"
-                self.samples.clear()
-                self.window.clear()
-                self.source = self.port = self.pulse_bpm = self.baseline_bpm = self.support_reason = None
-                self.quality = "gathering"
-                self.above_baseline_since = None
-                self.baseline_alerted = False
+                self._clear_source_locked()
                 self.reader = None
 
     def read_usb(self, port_path):
@@ -153,7 +257,6 @@ class PulseReader:
         began = time.monotonic()
         last_sample = began
         next_probe = began
-        next_estimate = began
         connected = False
         legacy_samples = 0
         record = bytearray()
@@ -198,17 +301,8 @@ class PulseReader:
             elif connected and valid_sample:
                 last_sample = time.monotonic()
                 with self.lock:
-                    self.samples.append(sample)
-                    self.window.append((last_sample, sample))
-                    while self.window[0][0] < last_sample - 12:
-                        self.window.popleft()
-                    if last_sample < next_estimate:
-                        continue
-                    next_estimate = last_sample + 1
-                    window = tuple(self.window)
-                    generation = self.estimate_generation
-                bpm, quality = estimate_pulse(window)
-                self.update_estimate(bpm, quality, last_sample, generation=generation)
+                    estimate = self._record_locked(((last_sample, sample),), last_sample)
+                self._finish_estimate(estimate, last_sample)
 
     def update_estimate(self, bpm, quality, now, *, generation=None):
         with self.lock:

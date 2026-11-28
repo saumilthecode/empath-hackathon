@@ -1,10 +1,11 @@
-"""Run a separate EMpath instance with an explicitly synthetic pulse stream."""
+"""Run EMpath with a labeled pulse replay and optional live USB pulse input."""
 
 from math import sin, tau
 import time
 
 from pulse import EMBAND_REPLY, PulseReader
 from server import main
+from turtle_checkin import DEMO_BASELINE_BPM
 
 
 SOURCE = "Synthetic rehearsal pulse"
@@ -35,24 +36,32 @@ class RehearsalPort:
             time.sleep(self.next_sample - now)
         self.next_sample = max(self.next_sample + 0.010, now + 0.005)
         with self.reader.lock:
-            rate = 75 if self.reader.baseline_bpm is None else 100
+            rate = DEMO_BASELINE_BPM if self.reader.baseline_bpm is None else 100
         self.phase = (self.phase + tau * rate / 6000) % tau
         return f"{round(1500 + 40 * sin(self.phase))}\n".encode()
 
 
 class RehearsalPulseReader(PulseReader):
+    @property
+    def resting_reference_bpm(self):
+        return DEMO_BASELINE_BPM if self.port == PORT else None
+
     def devices(self):
-        return [{"path": PORT, "label": SOURCE}]
+        return [{"path": PORT, "label": SOURCE}, *super().devices()]
 
     def snapshot(self):
-        return {**super().snapshot(), "simulated": True}
+        state = super().snapshot()
+        return {**state, "simulated": state["port"] in (None, PORT)}
 
-    def start(self, _port_path):
-        super().start(PORT)
+    def start(self, port_path):
+        super().start(port_path or PORT)
 
-    def read_usb(self, _port_path):
-        self.stream(RehearsalPort(self), source_label=SOURCE)
+    def read_usb(self, port_path):
+        if port_path == PORT:
+            self.stream(RehearsalPort(self), source_label=SOURCE)
+        else:
+            super().read_usb(port_path)
 
 
 if __name__ == "__main__":
-    main(pulse_factory=RehearsalPulseReader, default_port=8766)
+    main(pulse_factory=RehearsalPulseReader, default_port=8766, demo_fusion=True)

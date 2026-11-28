@@ -1,13 +1,18 @@
 #pragma once
 
 #include "BoxDisplay.h"
+#include "BoxReading.h"
 
 enum class View { Home, Incoming, Draft, Source, Explanation, Confirm, ConfirmPlayback,
-                  QuickWords, MicOptions, Recording, Clip };
+                  QuickWords, AllWords, QuickSpoken, Feedback, MicOptions, Recording, Clip,
+                  ListeningWork, ListenReview, Pulse };
 enum class Action { None, Home, Incoming, Draft, Clarify, HearIncoming, HearDraft, Mic,
-                    RecordThem, RecordMe, StopCapture, UseClip, CancelClip, Previous,
-                    Next, ConfirmShare, Share, Discard, PlayDraft, StopSound, QuickWords,
-                    TooLoud, MoreTime, Break, Water, Help, Okay, Source, Explain };
+                    RecordThem, RecordMe, StopCapture, UseClip, CancelClip,
+                    ConfirmShare, Share, Discard, PlayDraft, StopSound, QuickWords,
+                    TooLoud, MoreTime, Break, Water, Help, Okay, Source, Explain,
+                    DismissCheckIn, OpenFeedback, FeedbackHelped, FeedbackMore,
+                    ListenReview, AskAloud, AllWords, NextWords, PriorWords, FixedWords, SayAgain,
+                    Space, GoHome, CantTalk, QuietPlace, Headphones, OpenPulse };
 
 struct Button {
   int16_t x;
@@ -24,11 +29,18 @@ constexpr uint16_t olive = 0xCED5;
 constexpr uint16_t faded = 0xDF1A;
 constexpr uint16_t warning = 0xA286;
 constexpr uint16_t white = 0xFFFF;
+constexpr uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
+  return uint16_t((r & 0xF8) << 8) | uint16_t((g & 0xFC) << 3) | (b >> 3);
+}
+constexpr uint16_t quickBackground = rgb565(27, 53, 41);
+constexpr uint16_t quickButton = rgb565(47, 80, 62);
+constexpr uint16_t quickLight = rgb565(223, 239, 219);
+constexpr uint16_t quickHalo = rgb565(154, 205, 145);
+constexpr uint16_t listenButton = rgb565(37, 65, 77);
 
-Button buttons[8];
+Button buttons[12];
 uint8_t buttonCount = 0;
-constexpr uint8_t reviewColumns = 25;
-constexpr uint8_t linesPerPage = 4;
+constexpr uint8_t reviewColumns = 24;
 
 // Built-in GFX type is ASCII. Common smart punctuation has a readable equivalent.
 // Unsupported glyphs are marked and block sharing from the on-device preview.
@@ -65,25 +77,51 @@ String screenText(const String& text, bool* lossy = nullptr) {
   return result;
 }
 
-void textAt(const String& value, int16_t x, int16_t y, uint8_t size = 1, uint16_t color = forest) {
-  canvas->setTextSize(size);
+void textAt(const String& value, int16_t x, int16_t y, uint8_t size = 1, uint16_t color = forest,
+            bool condensed = false) {
+  if (condensed) canvas->setTextSize(1, size);
+  else canvas->setTextSize(size);
   canvas->setTextColor(color);
   canvas->setTextWrap(false);
   canvas->setCursor(x, y);
   canvas->print(value);
 }
 
+void addButton(int16_t x, int16_t y, int16_t w, int16_t h, Action action) {
+  if (action != Action::None && buttonCount < sizeof(buttons) / sizeof(buttons[0])) {
+    buttons[buttonCount++] = {x, y, w, h, action};
+  }
+}
+
+void drawButtonLabel(const char* title, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
+  const int length = strlen(title);
+  const int columns = (w - 8) / 12;
+  const auto line = nextTextLine(title, length, 0, columns);
+  if (length <= columns) {
+    textAt(title, x + (w - length * 12) / 2, y + (h - 16) / 2, 2, color);
+  } else if (h >= 40 && line.next > line.end && int(length - line.next) <= columns) {
+    const String first = String(title).substring(0, line.end);
+    const String second = title + line.next;
+    textAt(first, x + (w - int(first.length()) * 12) / 2, y + (h - 34) / 2, 2, color);
+    textAt(second, x + (w - int(second.length()) * 12) / 2, y + (h - 34) / 2 + 18, 2, color);
+  } else {
+    textAt(title, x + (w - length * 6) / 2, y + (h - 16) / 2, 2, color, true);
+  }
+}
+
 void drawButton(const char* title, int16_t x, int16_t y, int16_t w, int16_t h,
                 Action action, bool primary = false) {
   const uint16_t fill = action == Action::None ? faded : (primary ? forest : olive);
-  canvas->fillRoundRect(x, y, w, h, 7, fill);
-  const uint8_t size = strlen(title) * 12 < w - 8 ? 2 : 1;
-  const int16_t textWidth = strlen(title) * 6 * size;
   const uint16_t color = action == Action::None ? muted : (primary ? white : forest);
-  textAt(title, x + (w - textWidth) / 2, y + (h - 8 * size) / 2, size, color);
-  if (action != Action::None && buttonCount < sizeof(buttons)/sizeof(buttons[0])) {
-    buttons[buttonCount++] = {x, y, w, h, action};
-  }
+  canvas->fillRoundRect(x, y, w, h, 7, fill);
+  drawButtonLabel(title, x, y, w, h, color);
+  addButton(x, y, w, h, action);
+}
+
+void drawWordButton(const char* title, int16_t x, int16_t y, int16_t w, int16_t h, Action action) {
+  canvas->fillRoundRect(x, y, w, h, 7, quickButton);
+  drawButtonLabel(title, x, y, w, h, quickLight);
+  addButton(x, y, w, h, action);
 }
 
 Action actionAt(uint16_t x, uint16_t y) {
@@ -97,25 +135,9 @@ Action actionAt(uint16_t x, uint16_t y) {
 size_t drawWrapped(const String& text, size_t offset, size_t rows, bool render,
                    int y = 80, uint8_t columns = reviewColumns, int x = 12, int lineHeight = 20) {
   for (size_t row = 0; row < rows && offset < text.length(); ++row) {
-    const size_t start = offset;
-    size_t boundary = text.indexOf('\n', start);
-    if (boundary == size_t(-1)) boundary = text.length();
-    const size_t width = boundary - start;
-    if (width > columns) {
-      offset = start + columns;
-      const int space = text.lastIndexOf(' ', offset);
-      if (space > int(start)) offset = space;
-    } else {
-      offset = boundary;
-    }
-    if (render) textAt(text.substring(start, offset), x, y + row * lineHeight, 2);
-    if (offset < text.length() && (text[offset] == '\n' || text[offset] == ' ')) ++offset;
+    const auto line = nextTextLine(text.c_str(), text.length(), offset, columns);
+    if (render) textAt(text.substring(offset, line.end), x, y + row * lineHeight, 2);
+    offset = line.next;
   }
-  return offset;
-}
-
-size_t pageStart(const String& text, uint16_t page) {
-  size_t offset = 0;
-  while (page-- && offset < text.length()) offset = drawWrapped(text, offset, linesPerPage, false);
   return offset;
 }

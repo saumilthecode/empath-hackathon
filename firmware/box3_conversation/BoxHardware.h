@@ -14,6 +14,7 @@ uint8_t touchAddress = 0;
 bool microphoneReady = false;
 bool speakerReady = false;
 bool audioBusReady = false;
+uint8_t motionAddress = 0;
 
 bool probe(uint8_t address) {
   Wire.beginTransmission(address);
@@ -111,6 +112,33 @@ bool writeRegisters(uint8_t address, const RegisterValue (&registers)[Size]) {
   }
   Wire.setClock(400000);
   return acknowledged;
+}
+
+bool readMotionRegister(uint8_t address, uint8_t reg, uint8_t* bytes, size_t length) {
+  Wire.beginTransmission(address);
+  Wire.write(reg);
+  return Wire.endTransmission(false) == 0 && readBus(address, bytes, length);
+}
+
+void startMotion() {
+  // Espressif uses the ICM-42607-P on BOX-3. The related ICM-42670 uses the same data registers.
+  for (uint8_t address : {uint8_t(0x68), uint8_t(0x69)}) {
+    uint8_t id = 0;
+    if (!readMotionRegister(address, 0x75, &id, 1) || (id != 0x60 && id != 0x67)) continue;
+    constexpr RegisterValue setup[] = {{0x21, 0x6A}, {0x1F, 0x03}}; // ±2 g, 50 Hz, accel only
+    if (writeRegisters(address, setup)) motionAddress = address;
+    return;
+  }
+}
+
+bool motionSample(int16_t (&axes)[3]) {
+  uint8_t data[6];
+  if (!motionAddress || !readMotionRegister(motionAddress, 0x0B, data, sizeof(data))) return false;
+  for (uint8_t axis = 0; axis < 3; ++axis) {
+    axes[axis] = int16_t(uint16_t(data[axis * 2]) << 8 | data[axis * 2 + 1]);
+    if (axes[axis] == INT16_MIN) return false;
+  }
+  return true;
 }
 
 bool micIsMuted() {

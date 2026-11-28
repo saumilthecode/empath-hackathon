@@ -5,6 +5,13 @@
     "play": {"label": "Playtime", "prompt": "Ask whether they want to keep playing, take a break, or have water."},
     "quiet": {"label": "Quiet activity", "prompt": "Give them time to answer or choose a symbol."}
   },
+  "observations": {
+    "": {"label": "No observation saved"},
+    "paused": {"label": "Paused speaking", "prompt": "Give them time, then offer a way to point, type or speak."},
+    "quieter_voice": {"label": "Spoke more quietly", "prompt": "Ask if they’d like more time or a different way to answer."},
+    "covered_ears": {"label": "Covered their ears", "prompt": "Offer a quieter option and let them choose."},
+    "moved_away": {"label": "Moved away from the activity", "prompt": "Ask whether they want space or help with the activity."}
+  },
   "needs": {
     "too_loud": {"label": "Too loud", "action": "quieter"},
     "break": {"label": "Need a break", "action": "break"},
@@ -28,6 +35,11 @@
     "one_question": "Ask one question at a time.",
     "wait": "Wait while I finish answering.",
     "show_choices": "Show me choices I can point to."
+  },
+  "preference_prompts": {
+    "one_question": "Ask one question at a time, then pause for their response.",
+    "wait": "Give them time to finish answering.",
+    "show_choices": "Show choices they can point to, then wait for their selection."
   },
   "feedback": {
     "helped": "That helped",

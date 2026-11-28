@@ -5,9 +5,206 @@ import os
 from queue import Queue
 import select
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import box3
+from care_box import CareBoxSession
+from express import ExpressSessions
+from listen_feedback import ListenSuggestion
+from pulse import PulseReader
+from talk_box import TalkBox
+from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
+
+
+class CareBoxTest(unittest.TestCase):
+    def setUp(self):
+        self.sessions = ExpressSessions()
+        self.room = self.sessions.create(care=True)
+        self.owner, self.viewer = self.room["owner"], self.room["viewer"]
+        phrases = {"too_loud": "Too loud"}
+        adapter = CareBoxSession(self.sessions, {"actions": {"quieter": "Offer a quieter space"}}, phrases)
+        self.box = TalkBox(adapter, Mock(return_value=("I need two more minutes.", {})), phrases, transcript_limit=160)
+        self.bridge = self.box.bridge = Mock()
+        self.box.token = self.owner
+
+    def event(self, name, **data):
+        self.box.event(self.bridge, self.owner, {"event": name, **data})
+
+    def test_quick_words_need_review_and_receive_a_caregiver_reply(self):
+        self.event("phrase", key="too_loud")
+        draft = self.box.draft
+        self.assertEqual(draft["text"], "Too loud")
+        self.event("share", draft_id="stale")
+        self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
+        self.event("share", draft_id=draft["id"])
+        message = self.sessions.view(self.viewer, care=True)["message"]
+        self.assertEqual((message["need"], message["text"]), ("too_loud", "Too loud"))
+        self.assertTrue(self.sessions.respond(self.viewer, message["id"], "quieter", care=True))
+        self.box.sync()
+        self.assertEqual(self.bridge.send_state.call_args.args[0]["incoming"], "Offer a quieter space")
+        self.sessions.update(self.owner, "close", care=True)
+        self.box.sync()
+        self.bridge.send_state.assert_called_with({"state": "idle"})
+
+    def test_composed_speech_shares_the_reviewed_transcript(self):
+        self.event("audio", mode="compose", pcm=b"test")
+        draft = self.box.draft
+        self.assertTrue(draft["recorded"])
+        self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
+        self.event("share", draft_id=draft["id"])
+        message = self.sessions.view(self.viewer, care=True)["message"]
+        self.assertEqual((message["need"], message["text"]), ("other", "I need two more minutes."))
+
+    def test_box_dismisses_only_the_current_private_checkin(self):
+        clear = Mock()
+        self.box.sessions.clear_invitation = clear
+        self.sessions.attach_pulse(self.owner, True, Mock())
+        self.box.set_private_notice(self.owner, "Would a quieter place help?")
+        checkin_id = self.bridge.send_state.call_args.args[0]["checkin_id"]
+
+        self.event("care_dismiss", checkin_id="stale")
+        clear.assert_not_called()
+        self.assertEqual(self.bridge.send_state.call_args.args[0]["checkin_id"], checkin_id)
+        self.event("care_dismiss", checkin_id=checkin_id)
+        clear.assert_called_once_with()
+        self.assertEqual(self.bridge.send_state.call_args.args[0]["checkin_text"], "")
+        self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
+
+    def test_box_feedback_applies_only_to_the_current_reply(self):
+        self.event("phrase", key="too_loud")
+        self.event("share", draft_id=self.box.draft["id"])
+        message_id = self.sessions.view(self.viewer, care=True)["message"]["id"]
+        self.sessions.respond(self.viewer, message_id, "quieter", care=True)
+        self.box.sync()
+        previous = self.bridge.send_state.call_args.args[0]["feedback_id"]
+        self.sessions.respond(self.viewer, message_id, "quieter", care=True, text="Let's go to the quiet table.")
+        self.box.sync()
+        current = self.bridge.send_state.call_args.args[0]["feedback_id"]
+
+        self.event("care_feedback", response_id=previous, feedback="more")
+        self.assertIsNone(self.sessions.view(self.viewer, care=True)["feedback"])
+        self.event("care_feedback", response_id=current, feedback="helped")
+        state = self.sessions.view(self.viewer, care=True)
+        self.assertEqual(state["message"]["id"], message_id)
+        self.assertEqual(state["feedback"], "helped")
+        self.assertEqual(self.bridge.send_state.call_args.args[0]["feedback_id"], "")
+        self.event("care_feedback", response_id=current, feedback="more")
+        self.assertEqual(self.sessions.view(self.viewer, care=True)["feedback"], "helped")
+
+    def test_same_words_have_different_private_delivery_evidence(self):
+        original = "Yeah, that's great."
+        for pitch, pace, expected in ((1.2, 1.6, "Does that work for you?"),
+                                      (6.8, 3.2, "Could you say that another way?")):
+            self.box.transcribe.return_value = (original, {"delivery": {
+                "pitch_span": pitch, "words_per_second": pace,
+            }})
+            self.event("audio", mode="clarify", pcm=b"test")
+            self.assertEqual(self.box.draft["source"], original)
+            self.assertEqual(self.box.draft["text"], expected)
+            self.assertIn(f"{pitch:g} semitones", self.box.draft["explanation"])
+            self.assertTrue(self.bridge.send_state.call_args.args[0]["listen_review"])
+            self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
+
+    def test_ai_listen_uses_history_and_chosen_preference_and_stays_private(self):
+        self.box.transcribe.return_value = ("The clip is already exported.", {})
+        self.event("audio", mode="clarify", pcm=b"test")
+        self.box.configure_listen(self.owner, enabled=True, api_key="test-only", preference="one_question")
+        self.box.transcribe.return_value = ("Let's wrap up soon.", {"delivery": {"f0_mean_hz": 151, "pauses_ms": [400]}})
+        suggestion = ListenSuggestion("They are saying the current task should end soon.",
+                                      "Should we stop now?", "straightforward")
+        with patch("talk_box.request_feedback", return_value=suggestion) as request:
+            self.event("audio", mode="clarify", pcm=b"test")
+        params = request.call_args.kwargs
+        self.assertEqual(params["history"], ("The clip is already exported.",))
+        self.assertEqual((params["preference"], params["features"]["f0_mean_hz"]), ("one_question", 151))
+        self.assertEqual(self.box.draft["feedback_source"], "ai")
+        self.assertEqual(self.box.draft["text"], "Should we stop now?")
+        self.assertIn("end soon", self.bridge.send_state.call_args.args[0]["listen_feedback"])
+        self.assertEqual(self.bridge.send_state.call_args.args[0]["listen_tone"], "The wording sounds direct")
+        self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
+        with patch("talk_box.request_feedback", return_value=None):
+            self.event("audio", mode="clarify", pcm=b"test")
+        self.assertEqual(self.box.draft["feedback_source"], "fallback")
+        self.assertIn("finish", self.box.draft["feedback"])
+        self.bridge.snapshot.return_value = {}
+        self.assertNotIn("test-only", str(self.box.snapshot(self.owner)))
+
+    def test_clear_refusal_follows_the_words_without_a_clarification(self):
+        self.box.configure_listen(self.owner, enabled=True, api_key="test-only")
+        self.box.transcribe.return_value = ("No, please stop.", {})
+        with patch("talk_box.request_feedback") as request:
+            self.event("audio", mode="clarify", pcm=b"test")
+        request.assert_not_called()
+        self.assertEqual(self.box.draft["text"], "")
+        self.assertIn("no", self.box.draft["feedback"])
+
+    def test_clear_yes_leaves_the_original_without_a_followup(self):
+        self.box.configure_listen(self.owner, enabled=True, api_key="test-only")
+        self.box.transcribe.return_value = ("Yes.", {})
+        with patch("talk_box.request_feedback") as request:
+            self.event("audio", mode="clarify", pcm=b"test")
+        request.assert_not_called()
+        self.assertEqual(self.box.draft["source"], "Yes.")
+        self.assertEqual(self.box.draft["text"], "")
+
+    def test_quick_word_speaks_on_selection_and_shares_only_on_request(self):
+        with patch("box3.synthesize_quick_pcm", return_value=b"\0\0") as synthesize:
+            self.event("quick_speak", key="too_loud")
+            synthesize.assert_called_once_with(QUICK_SPEECH["too_loud"], voice=None)
+        self.bridge.send_audio.assert_called_once_with(b"\0\0")
+        self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
+        self.event("share", draft_id=self.box.draft["id"])
+        message = self.sessions.view(self.viewer, care=True)["message"]
+        self.assertEqual((message["need"], message["text"]), ("too_loud", QUICK_SPEECH["too_loud"]))
+
+    def test_box_prompts_on_live_sound_without_a_pulse_or_browser_poll(self):
+        self.bridge.snapshot.return_value = {
+            "ready": True, "hardware": {"motion": True, "room_monitor": True, "quick_words": True},
+            "motion_mg": 2, "room": {"sound": 90, "sound_delta_db": 7.5, "status": "live", "calibrated": True},
+        }
+        with patch("talk_box.monotonic", return_value=100):
+            self.event("ready")
+            self.bridge.set_room_monitor.assert_called_once_with(True)
+            self.box.update_turtle()
+        self.assertFalse(self.box.notice_id)
+        with patch("talk_box.monotonic", return_value=101.4):
+            self.box.update_turtle()
+        decision, notice = self.box.live_status(self.owner)
+        self.assertEqual(notice, "sound")
+        self.assertFalse(decision["pulse_raised"])
+        self.assertEqual(self.bridge.send_state.call_args.args[0]["quick_words"],
+                         ("too_loud", "break", "quiet_place", "headphones"))
+        self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
+        with patch("turtle_checkin.monotonic", return_value=102):
+            self.event("care_dismiss", checkin_id=self.box.notice_id)
+        with patch("talk_box.monotonic", return_value=136):
+            self.box.update_turtle()
+        self.assertFalse(self.box.notice_id, "a sustained sound episode should stay dismissed")
+
+
+class TurtlePolicyTest(unittest.TestCase):
+    def test_context_changes_priority_and_play_does_not_raise_an_invitation(self):
+        quiet = {"status": "live", "calibrated": True, "sound": 6, "sound_delta_db": 0.5}
+        ordinary = live_checkin(raised=False, motion_mg=2, room=quiet, playing=False)
+        urged = live_checkin(raised=True, motion_mg=2, room=quiet, playing=False)
+        play = live_checkin(raised=True, motion_mg=45, room=quiet, playing=True)
+        classroom = live_checkin(raised=False, motion_mg=2, room=quiet, playing=False, noisy=True)
+        self.assertEqual((ordinary["action"], ordinary["quick_words"]), ("none", DEFAULT_QUICK_WORDS))
+        self.assertEqual((urged["action"], urged["quick_words"][:2]), ("general", ("break", "space")))
+        self.assertEqual((play["action"], play["quick_words"][0]), ("none", "water"))
+        self.assertEqual((classroom["action"], classroom["quick_words"][-1]), ("none", "headphones"))
+
+    def test_new_episode_rearms_after_quiet_and_cooldown(self):
+        checkin = PrivateCheckIn()
+        self.assertIsNone(checkin.observe("sound", 1))
+        self.assertEqual(checkin.observe("sound", 3), "sound")
+        checkin.dismiss(4)
+        self.assertIsNone(checkin.observe("sound", 40))
+        self.assertIsNone(checkin.observe("none", 41))
+        self.assertIsNone(checkin.observe("none", 45))
+        self.assertIsNone(checkin.observe("waiting", 46))
+        self.assertIsNone(checkin.observe("sound", 47))
+        self.assertEqual(checkin.observe("sound", 49), "sound")
 
 
 class BoxBridgeTest(unittest.TestCase):
@@ -17,7 +214,8 @@ class BoxBridgeTest(unittest.TestCase):
         self.addCleanup(os.close, slave)
         self.port = os.ttyname(slave)
         self.queue = Queue()
-        self.bridge = box3.BoxBridge(self.queue.put)
+        self.pulse = PulseReader()
+        self.bridge = box3.BoxBridge(self.queue.put, pulse_reader=self.pulse)
         self.addCleanup(self.bridge.stop)
         self.output = b""
         with patch.object(box3, "ports", return_value=[{"path": self.port, "label": "PTY"}]):
@@ -52,6 +250,37 @@ class BoxBridgeTest(unittest.TestCase):
         self.assertFalse(self.bridge.snapshot()["connected"])
         self.assertFalse(self.bridge.send_state(state))
 
+    def test_transcript_overflow_preserves_the_question_and_a_character_aligned_excerpt(self):
+        phrase = 'A long "quoted" transcript with café and 林. '
+        state = {"state": "ready", "draft": "Which folder?", "draft_id": "draft-42",
+                 "transcript": phrase * 180, "listen_review": True, "listen_tone": "Possible confusion"}
+        self.assertGreater(len(box3._encode_record(state)), box3.MAX_LINE_BYTES)
+        with ThreadPoolExecutor(max_workers=1) as writer:
+            sent = writer.submit(self.bridge.send_state, state)
+            received = self.read_host()
+            self.assertTrue(sent.result(timeout=2))
+        excerpt, marker = received.pop("transcript").rsplit("\n", 1)
+        self.assertEqual(received, {key: value for key, value in state.items() if key != "transcript"})
+        self.assertEqual(marker, "[Full transcript on the Mac]")
+        self.assertGreater(len(excerpt), len(phrase) * 50)
+        self.assertTrue(state["transcript"].startswith(excerpt))
+
+    def test_care_controls_require_valid_identifiers_and_feedback(self):
+        self.write_box({"event": "care_dismiss"})
+        dismiss = {"event": "care_dismiss", "checkin_id": "invitation"}
+        self.write_box(dismiss)
+        self.assertEqual(self.queue.get(timeout=2), dismiss)
+
+        self.write_box({"event": "care_feedback", "response_id": "reply", "feedback": "unrecognized"})
+        feedback = {"event": "care_feedback", "response_id": "reply", "feedback": "more"}
+        self.write_box(feedback)
+        self.assertEqual(self.queue.get(timeout=2), feedback)
+
+        self.write_box({"event": "quick_speak", "key": 42})
+        word = {"event": "quick_speak", "key": "quiet_place"}
+        self.write_box(word)
+        self.assertEqual(self.queue.get(timeout=2), word)
+
     def test_hardware_and_diagnostics_only_keep_known_metrics(self):
         self.write_box({"event": "ready", "touch": 36, "i2s": True, "muted": False, "mic": 1, "text": "private"})
         self.assertEqual(self.queue.get(timeout=2), {"event": "ready"})
@@ -65,6 +294,83 @@ class BoxBridgeTest(unittest.TestCase):
         self.assertEqual(snapshot["diagnostic"], {
             "playback_finished": {"pcm_bytes": 900, "tx_bytes": 1800}, "clip_sent": {"left_peak": 450},
         })
+
+    def test_motion_telemetry_is_validated_and_expires(self):
+        self.write_box({"event": "motion", "activity_mg": -7})
+        self.write_box({"event": "motion", "activity_mg": 42})
+        self.write_box({"event": "hear", "target": "draft"})
+        self.queue.get(timeout=2)
+        self.assertEqual(self.bridge.snapshot()["motion_mg"], 42)
+        self.write_box({"event": "motion", "activity_mg": True})
+        self.write_box({"event": "hear", "target": "draft"})
+        self.queue.get(timeout=2)
+        self.assertEqual(self.bridge.snapshot()["motion_mg"], 42)
+        with patch("box3.time.monotonic", return_value=box3.time.monotonic() + 4):
+            self.assertIsNone(self.bridge.snapshot()["motion_mg"])
+
+    def test_pulse_and_touch_events_share_the_same_connection(self):
+        self.write_box({"event": "ready", "pulse": True})
+        self.queue.get(timeout=2)
+        self.write_box({"event": "pulse", "last_ms": 200, "samples": [[8, 4096], [0, 2000]]})
+        self.write_box({"event": "pulse", "last_ms": 220, "samples": [[10, 1990], [0, 2001]]})
+        word = {"event": "quick_speak", "key": "break"}
+        self.write_box(word)
+        self.assertEqual(self.queue.get(timeout=2), word)
+        reading = self.pulse.snapshot()
+        self.assertTrue(reading["box_integrated"])
+        self.assertEqual(reading["port"], self.port)
+        self.assertEqual(reading["samples"], [1990, 2001])
+        self.bridge.stop()
+        self.assertFalse(self.pulse.snapshot()["box_available"])
+
+    def test_live_sensors_drive_replay_at_the_same_pulse(self):
+        def sample(level, movement, *, playing=False):
+            self.write_box({"event": "motion", "activity_mg": movement})
+            self.write_box({"event": "room", "dbfs_x10": level})
+            self.write_box({"event": "hear", "target": "draft"})
+            self.queue.get(timeout=2)
+            sensors = self.bridge.snapshot()
+            return live_checkin(raised=True, motion_mg=sensors["motion_mg"],
+                                room=sensors["room"], playing=playing)
+
+        self.assertTrue(self.bridge.set_room_monitor(True))
+        self.assertEqual(self.read_host(), {"state": "monitor_room", "enabled": True})
+        self.assertEqual(sample(-500, 1)["action"], "waiting")
+        for _ in range(4):
+            quiet = sample(-500, 1)
+        self.assertTrue(quiet["calibrated"])
+        for _ in range(3):
+            classroom = sample(-350, 1)
+        self.assertEqual(classroom["action"], "sound")
+        for _ in range(3):
+            playtime = sample(-500, 35, playing=True)
+        self.assertEqual(playtime["action"], "none")
+        self.assertTrue(classroom["pulse_raised"] and playtime["pulse_raised"])
+
+        self.write_box({"event": "room", "status": "muted"})
+        self.write_box({"event": "hear", "target": "draft"})
+        self.queue.get(timeout=2)
+        room = self.bridge.snapshot()["room"]
+        self.assertEqual(room["status"], "muted")
+        self.assertIsNone(room["sound"])
+        self.assertTrue(self.bridge.set_room_monitor(False))
+        self.assertIsNone(self.bridge.snapshot()["room"])
+
+    def test_environment_keeps_valid_readings_and_gates_sound(self):
+        def receive(**fields):
+            self.write_box({"event": "environment", **fields})
+            self.write_box({"event": "hear", "target": "draft"})
+            self.queue.get(timeout=2)
+            return self.bridge.snapshot()["environment"]
+
+        self.assertEqual(receive(temp_c_x10=251, humidity_pct_x10=684, sound_adc=15, sound_threshold_edges=3),
+                         {"temperature_c": 25.1, "humidity_pct": 68.4})
+        self.assertTrue(self.bridge.set_room_monitor(True))
+        self.assertEqual(receive(temp_c_x10=251, humidity_pct_x10=684, sound_adc=15, sound_threshold_edges=3),
+                         {"temperature_c": 25.1, "humidity_pct": 68.4, "sound_adc": 15, "sound_threshold_edges": 3})
+        self.assertTrue(self.bridge.set_room_monitor(False))
+        self.assertEqual(self.bridge.snapshot()["environment"], {"temperature_c": 25.1, "humidity_pct": 68.4})
+        self.assertEqual(receive(temp_c_x10=251, humidity_pct_x10=1001), {})
 
     def test_capture_and_speaker_round_trip(self):
         pcm = b"\x01\xfe" * 512 + b"\xff\x7f" * 4

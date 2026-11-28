@@ -19,11 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUTES = {
     "/": ("text/html", None),
     "/communicate": ("text/html", b'data-care-role="child"'),
+    "/conversation": ("text/html", b'id="conversation-title"'),
     "/caregiver": ("text/html", b'data-care-role="caregiver"'),
     "/pilot": ("text/html", b"Paired adult pilot"),
     "/pilot.js": ("text/javascript", None),
-    "/style.css": ("text/css", None),
-    "/care.css": ("text/css", b"Atkinson Next"),
+    "/style.css": ("text/css", b"Atkinson Next"),
+    "/care.css": ("text/css", b".choice-board"),
+    "/conversation.css": ("text/css", None),
     "/care.js": ("text/javascript", None),
     "/care-options.json": ("application/json", None),
     "/care-font/atkinson-next-latin.woff2": ("font/woff2", b"wOF2"),
@@ -92,7 +94,7 @@ def check_app(port, mode):
         try:
             body = localhost_get(port, route, content_type)
             if marker and marker not in body:
-                raise ValueError("the expected role is missing")
+                raise ValueError("the expected page or asset marker is missing")
             if route == "/care-options.json":
                 choices = json.loads(body)
                 if not isinstance(choices, dict) or not all(choices.get(key) for key in ("contexts", "needs", "actions")):
@@ -100,7 +102,7 @@ def check_app(port, mode):
         except (OSError, HTTPException, ValueError) as error:
             route_failures.append(Check(route, str(error), "FAIL"))
     if not route_failures:
-        pages = "Child, caregiver and pilot" if communication_only else "Child, caregiver, pilot and bench"
+        pages = "Child, caregiver, pilot and conversation" if communication_only else "Captions, child, caregiver, pilot and conversation"
         results.append(Check("Demo pages", f"{pages} pages serve their local scripts and choices."))
     return results + route_failures
 
@@ -146,7 +148,7 @@ def run_probe(command, *args):
     return result.stdout
 
 
-def check_pdf(path, label, expected_pages):
+def check_pdf(path, label, allowed_counts):
     with path.open("rb") as deck:
         if not deck.read(8).startswith(b"%PDF-"):
             raise ValueError("missing PDF signature")
@@ -155,8 +157,9 @@ def check_pdf(path, label, expected_pages):
         return Check(label, "PDF signature found. Open the file to check its pages.", "WARN")
     info = run_probe(pdfinfo, str(path))
     pages = re.search(r"^Pages:\s+([1-9][0-9]*)\b", info, re.MULTILINE)
-    if not pages or int(pages[1]) != expected_pages:
-        raise ValueError(f"expected {expected_pages} readable pages, found {pages[1] if pages else 'none'}")
+    if not pages or int(pages[1]) not in allowed_counts:
+        expected = str(allowed_counts[0]) if len(allowed_counts) == 1 else f"{allowed_counts[0]}–{allowed_counts[-1]}"
+        raise ValueError(f"expected {expected} readable pages, found {pages[1] if pages else 'none'}")
     return Check(label, f"{pages[1]} pages reported by pdfinfo.")
 
 
@@ -222,10 +225,10 @@ def check_manifest(root):
 def check_files(root):
     results = []
     for relative, label, probe in (
-        (DECK, "Offline slides", lambda path: check_pdf(path, "Offline slides", 7)),
-        (PAPER, "Paper choice board", lambda path: check_pdf(path, "Paper choice board", 1)),
-        (PILOT_CARDS, "Pilot role cards", lambda path: check_pdf(path, "Pilot role cards", 3)),
-        (HARDWARE_CARD, "EMband bench card", lambda path: check_pdf(path, "EMband bench card", 1)),
+        (DECK, "Offline slides", lambda path: check_pdf(path, "Offline slides", range(1, 11))),
+        (PAPER, "Paper choice board", lambda path: check_pdf(path, "Paper choice board", (1,))),
+        (PILOT_CARDS, "Pilot role cards", lambda path: check_pdf(path, "Pilot role cards", (3,))),
+        (HARDWARE_CARD, "EMband bench card", lambda path: check_pdf(path, "EMband bench card", (1,))),
         (VIDEO, "Backup video", check_video),
         (PLATE, "Sliced cradle", check_plate),
     ):

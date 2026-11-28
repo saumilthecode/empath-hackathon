@@ -239,3 +239,6 @@ downloadTiming.addEventListener("click", () => {
 addTrial.disabled = false;
 renderTimer();
 render();
+fetch("/api/health", { cache: "no-store" }).then((response) => response.json()).then((health) => {
+  byId("bench-link").hidden = !health.model;
+}).catch(() => {});

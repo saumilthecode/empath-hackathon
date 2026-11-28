@@ -106,6 +106,13 @@ def _normalize(text):
     return " ".join(text.casefold().replace("’", "'").split())
 
 
+def clear_reply(source):
+    text = _normalize(source)
+    phrase = text.rstrip(".!").strip().replace(",", "")
+    return bool(phrase in _CLEAR_REPLIES or _INITIAL_NO.match(text) or
+                (not text.endswith("?") and (_REFUSAL.match(text) or _STOP.match(text))))
+
+
 def _clarify(source, context):
     text = _normalize(source)
     phrase = text.rstrip(".!").strip()

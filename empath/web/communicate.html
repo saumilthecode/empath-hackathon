@@ -3,30 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f6ef">
-  <title>EMexpress · What do you need?</title>
+  <meta name="theme-color" content="#f2f6f2">
+  <title>EMpath · Quick Words</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/care.css">
   <script type="module" src="/care.js"></script>
 </head>
 <body data-care-role="child">
-  <header class="care-header">
-    <div class="shell care-bar">
-      <div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMexpress</div>
-      <a class="care-back" href="/conversation">Two-way conversation</a>
-      <a class="care-back" id="bench-link" href="/" hidden>Captions and sensor</a>
+  <header class="masthead">
+    <div class="shell masthead-content">
+      <a class="wordmark" href="/"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
+      <nav class="top-links" aria-label="Main navigation">
+        <a id="bench-link" href="/" hidden>Captions</a>
+        <a href="#quick-words-title" aria-current="page">Quick Words</a>
+        <a href="/conversation">Conversation</a>
+      </nav>
     </div>
   </header>
   <main class="shell care-shell">
-    <div class="care-heading">
-      <div>
-        <h1>What do you need?</h1>
-        <p>Choose what you want to say.</p>
-      </div>
+    <div class="heading care-heading">
+      <h1 id="quick-words-title" tabindex="-1">What do you need?</h1>
       <div class="care-scene">
         <p id="activity" role="status"></p>
-        <button type="button" id="request-checkin" class="secondary-button">Request a check-in</button>
+        <button type="button" id="request-checkin" class="secondary-button" aria-controls="checkin" aria-expanded="false">Check in</button>
       </div>
     </div>
 
@@ -38,6 +38,13 @@
         <div class="own-message" id="custom-entry" hidden>
           <label for="custom-message">Write your own message</label>
           <textarea id="custom-message" maxlength="160" rows="3"></textarea>
+        </div>
+        <div class="care-record" id="care-mic" hidden>
+          <div class="care-buttons">
+            <button type="button" class="secondary-button" id="care-record">Record my words</button>
+            <button type="button" class="secondary-button" id="care-discard-clip" hidden>Discard clip</button>
+          </div>
+          <p class="care-hint" id="care-clip-status" role="status"></p>
         </div>
       </section>
 
@@ -76,7 +83,6 @@
             <div class="care-buttons">
               <button type="button" class="secondary-button" id="start">Set up caregiver view</button>
               <a id="open-caregiver" class="secondary-button" target="_blank" rel="noopener noreferrer" hidden>Open caregiver view</a>
-              <button type="button" class="secondary-button" id="pulse-toggle" hidden>Enable pulse check-ins</button>
               <button type="button" class="secondary-button" id="end" hidden>End sharing</button>
             </div>
             <p id="connection-status" class="care-hint" role="status"></p>
@@ -84,18 +90,107 @@
         </section>
 
         <section id="checkin" class="care-panel care-invitation" aria-label="Private check-in" hidden>
-          <p id="checkin-text" tabindex="-1"></p>
-          <button type="button" id="dismiss-checkin" class="secondary-button">No check-in needed</button>
+          <h2 id="checkin-text" tabindex="-1"></h2>
+          <p id="checkin-reason" class="care-hint" hidden></p>
+          <div class="care-buttons">
+            <button type="button" id="answer-checkin" class="secondary-button">Choose a message</button>
+            <button type="button" id="dismiss-checkin" class="secondary-button">No check-in needed</button>
+          </div>
         </section>
         <p id="checkin-narration" class="sr-only" role="status"></p>
 
+        <section class="care-panel care-pulse" id="turtle-pulse" aria-labelledby="turtle-pulse-title" hidden>
+          <div class="care-pulse-header">
+            <h2 id="turtle-pulse-title" tabindex="-1">Pulse</h2>
+            <p id="turtle-pulse-value" hidden></p>
+          </div>
+          <p id="pulse-privacy" class="care-hint">A sustained rise from your resting pulse can offer a private check-in. You choose what to share.</p>
+          <p id="replay-pulse-source" class="care-hint" hidden></p>
+          <p id="turtle-pulse-reference" class="care-hint" hidden></p>
+          <canvas id="turtle-pulse-graph" aria-hidden="true" hidden></canvas>
+          <p id="turtle-pulse-status" class="care-hint" role="status" tabindex="-1"></p>
+          <p id="turtle-pulse-help" class="care-hint" hidden></p>
+          <div class="care-buttons" id="turtle-pulse-controls">
+            <button type="button" class="secondary-button" id="pulse-toggle" aria-describedby="pulse-privacy">Enable pulse check-ins</button>
+            <button type="button" class="secondary-button" id="turtle-pulse-baseline" aria-describedby="turtle-pulse-help" hidden>Set resting baseline</button>
+            <button type="button" class="secondary-button" id="turtle-pulse-connect" aria-controls="care-box" hidden>Connect turtle</button>
+            <button type="button" class="secondary-button" id="turtle-pulse-source" hidden>Use pulse replay</button>
+          </div>
+        </section>
+
         <details class="care-settings">
           <summary>My communication preference</summary>
-          <p class="care-hint">Save a preference on this browser. You decide when to share it.</p>
+          <p class="care-hint">Saved in this browser. You can include it when you share a message.</p>
           <label for="preference">What helps you answer?</label>
           <select id="preference"></select>
           <button type="button" class="secondary-button" id="save-preference">Save preference</button>
           <p id="preference-result" class="care-hint" role="status"></p>
+        </details>
+
+        <details class="care-settings" id="care-box" hidden>
+          <summary>Connect the turtle’s BOX-3</summary>
+          <p class="care-hint" id="care-box-status" role="status"></p>
+          <p class="care-hint">Use <strong>Listen</strong> to check what someone said. Use <strong>Quick Words</strong> to speak through the turtle.</p>
+          <p class="care-hint" id="care-box-motion"></p>
+          <p class="care-hint" id="care-box-climate"></p>
+          <p class="care-hint" id="care-box-external-sound"></p>
+          <label for="care-box-port">BOX-3 USB port</label>
+          <select id="care-box-port"><option value="">Choose USB port</option></select>
+          <div class="care-buttons">
+            <button type="button" class="secondary-button" id="care-box-scan">Find USB ports</button>
+            <button type="button" class="secondary-button" id="care-box-connect" disabled>Connect</button>
+            <button type="button" class="secondary-button" id="care-box-disconnect" hidden>Disconnect</button>
+          </div>
+        </details>
+        <details class="care-settings" id="listen-settings" hidden>
+          <summary>Listen feedback</summary>
+          <form id="listen-settings-form" autocomplete="off">
+            <label class="cue-toggle"><input id="listen-ai-enabled" type="checkbox"> Use AI suggestions for Listen</label>
+            <p class="care-hint">Audio stays on this Mac. If you enable AI suggestions, Listen sends the transcript, acoustic measurements, up to four prior Listen turns and any available caregiver reply, shared activity and communication preference to your API provider.</p>
+            <label for="listen-endpoint">Provider API endpoint</label>
+            <input id="listen-endpoint" type="url" maxlength="500" required>
+            <label for="listen-model">Model</label>
+            <input id="listen-model" type="text" maxlength="120" spellcheck="false" required>
+            <label for="listen-api-key">Provider API key</label>
+            <input id="listen-api-key" type="password" maxlength="1024" autocomplete="new-password" spellcheck="false" aria-describedby="listen-key-hint">
+            <p id="listen-key-hint" class="care-hint"></p>
+            <div class="care-buttons">
+              <button type="submit" class="secondary-button" id="listen-settings-save">Save Listen settings</button>
+            </div>
+            <p id="listen-settings-status" class="care-hint" role="status"></p>
+          </form>
+          <div id="listen-latest" hidden>
+            <p id="listen-feedback-source" class="care-hint"></p>
+            <p id="listen-clarification"></p>
+            <details id="listen-transcript-review" hidden>
+              <summary>What I heard</summary>
+              <p id="listen-transcript" dir="auto"></p>
+            </details>
+            <details>
+              <summary>Tone and explanation</summary>
+              <p><strong id="listen-tone"></strong></p>
+              <p id="listen-feedback"></p>
+            </details>
+          </div>
+        </details>
+        <details class="care-settings" id="turtle-rehearsal" hidden>
+          <summary>Sensor replay rehearsal</summary>
+          <p class="care-hint">The turtle sends room sound levels and movement when connected. It records speech when you tap <strong>Listen</strong>.</p>
+          <div class="care-buttons">
+            <button type="button" class="secondary-button" id="rehearsal-live" disabled>Use live sound and motion</button>
+            <button type="button" class="secondary-button" id="rehearsal-calibrate" hidden>Reset quiet baseline</button>
+          </div>
+          <p class="care-hint" id="rehearsal-input-status"></p>
+          <div id="rehearsal-presets">
+            <label for="rehearsal-scene">Simulated sound and movement</label>
+            <select id="rehearsal-scene">
+              <option value="">Use pulse only</option>
+              <option value="classroom">Noisy classroom</option>
+              <option value="play">Active play</option>
+              <option value="quiet">Quiet activity</option>
+            </select>
+          </div>
+          <p class="care-hint" id="rehearsal-result" role="status"></p>
         </details>
       </div>
     </div>

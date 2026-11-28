@@ -57,7 +57,7 @@ empath-record-care:
 	uv run --isolated --with playwright==1.65.2 --with pillow==11.3.0 python3 empath/record_care_demo.py --server-python '$(EMPATH_PYTHON)'
 
 emband:
-	arduino-cli compile --fqbn '$(EMBAND_FQBN)' --build-path '$(abspath $(EMBAND_BUILD))' firmware/emband
+	arduino-cli compile --fqbn '$(EMBAND_FQBN)' $(if $(EMBAND_PULSE_PIN),--build-property 'compiler.cpp.extra_flags=-DEMPATH_PULSE_PIN=$(EMBAND_PULSE_PIN)') --build-path '$(abspath $(EMBAND_BUILD))' firmware/emband
 
 emband-ble:
 	arduino-cli compile --fqbn '$(EMBAND_FQBN)' --build-path '$(abspath $(EMBAND_BLE_BUILD))' firmware/emband_ble

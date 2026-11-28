@@ -129,8 +129,8 @@ void startDisplay() {
   display.print("EMpath pulse signal");
   display.setTextSize(1);
   display.setCursor(20, 41);
-  display.print("HW-502 / GPIO9");
-  display.setCursor(20, 216);
+  display.print("Live PulseSensor / GPIO9");
+  display.setCursor(20, 226);
   display.print("Rest a fingertip lightly on the sensor.");
   flushDisplayRows(0, screenHeight);
   digitalWrite(lcdBacklight, HIGH);
@@ -158,6 +158,12 @@ void drawWaveform() {
     low = min(low, value);
     high = max(high, value);
   }
+  canvas->fillRect(chartX, 209, chartWidth, 8, backgroundColor);
+  canvas->setCursor(chartX, 209);
+  canvas->print("ADC range ");
+  canvas->print(low);
+  canvas->print(" to ");
+  canvas->print(high);
   const int padding = max(10, (80 - (high - low)) / 2);
   low -= padding;
   high += padding;
@@ -170,12 +176,13 @@ void drawWaveform() {
     previousY = y;
     ++x;
   }
-  flushDisplayRows(chartY, chartHeight);
+  flushDisplayRows(chartY, 217 - chartY);
   ++renderedFrames;
 }
 
 void setup() {
   Serial.begin(115200);
+  analogReadResolution(12);
   analogSetPinAttenuation(pulsePin, ADC_11db);
   startDisplay();
 }

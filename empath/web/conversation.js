@@ -37,7 +37,8 @@ const parked = new Map();
 const recorder = createConversationRecorder(() => { void stopMic(); });
 
 function readSession() {
-  const invite = location.hash.slice(1);
+  const fragment = location.hash.slice(1);
+  const invite = fragment && !document.getElementById(fragment) ? fragment : "";
   if (invite) history.replaceState(null, "", location.pathname);
   if (invite && companion) {
     if (tokenPattern.test(invite)) companionInvite = invite;
@@ -117,6 +118,7 @@ function showInvite(invite) {
 function button(label, callback) {
   const element = document.createElement("button");
   element.type = "button";
+  element.className = "secondary-button";
   element.textContent = label;
   element.addEventListener("click", callback);
   return element;
@@ -136,7 +138,7 @@ function syncReview() {
   field("clear-review").hidden = !review || review.shareable;
   setText("draft-title", review?.shareable ? "Review before sharing" : "Private review");
   field("review-source").hidden = !review?.original;
-  setText("review-source-label", review?.recorded ? "Recorded words · check transcription" : "Original words");
+  setText("review-source-label", review?.recorded ? "Check the transcript" : "Original words");
   setText("review-source-words", review?.original ?? "");
   setText("explanation", review?.explanation ?? "");
   field("explanation").hidden = !review?.explanation;
@@ -404,8 +406,7 @@ function render() {
   field("status").hidden = !status;
   field("status").dataset.active = String(active && !reconnecting);
   setText("status", status);
-  setText("empty-hint", active ? "Share a message when you’re ready."
-    : companion ? "Ask the host for a partner link." : "Start a conversation when you’re ready to share.");
+  setText("empty-hint", active || companion ? "" : "Start a conversation to share.");
   modeButtons.forEach((element) => {
     element.setAttribute("aria-pressed", String(element.dataset.mode === mode));
     element.disabled = busy;
@@ -417,14 +418,13 @@ function render() {
   source.readOnly = busy;
   draft.readOnly = busy;
   setText("source-label", mode === "express" ? "Your words or ideas" : "What the other person said");
-  source.placeholder = mode === "express" ? "Type or add ideas below" : "Paste or type their exact words";
   field("symbols").hidden = mode !== "express";
   field("mic-controls").hidden = !micAvailable;
   setText("record-clip", { idle: "Record on Mac", starting: "Opening microphone", recording: "Stop", stopping: "Stopping", ready: "Use clip" }[micState]);
   field("record-clip").disabled = busy || micState === "starting" || micState === "stopping";
   field("discard-clip").hidden = micState === "idle";
   field("discard-clip").disabled = busy;
-  setText("clip-status", micState === "recording" ? "Recording · up to 8 seconds" :
+  setText("clip-status", micState === "recording" ? "Recording for up to 8 seconds." :
     micState === "ready" ? (busy ? "Transcribing on this Mac…" : "Clip ready to transcribe.") : "");
   setText("assist", mode === "express" ? "Suggest a draft" : "Suggest a question");
   field("assist").disabled = busy || (companion && (!active || reconnecting)) || !source.value.trim();
@@ -468,7 +468,7 @@ function applyState(value) {
     sourceMessageId = undefined;
   } else {
     if (value.companion_joined && session?.partner) saveSession({ token: session.token });
-    status = value.companion_joined ? "You’re in a shared conversation on this network." : "You’re in a local conversation.";
+    status = value.companion_joined ? "Conversation shared on this network" : "Local conversation";
   }
   render();
 }
@@ -649,7 +649,7 @@ field("send").addEventListener("click", () => run(async () => {
 field("box-scan").addEventListener("click", () => run(async () => {
   const result = await api("box-ports", { token: session.token });
   port.replaceChildren(new Option("Choose USB port", ""), ...result.ports.map(({ path, label }) =>
-    new Option(`${label} · ${path.split("/").at(-1)}`, path)));
+    new Option(`${label} (${path.split("/").at(-1)})`, path)));
   if (!result.ports.length) showError("No USB serial port found. Try a data-capable cable.");
   else port.focus();
 }));
@@ -702,16 +702,17 @@ for (const group of [field("symbols"), modeButtons[0].parentElement]) {
 
 if (companion) {
   field("preferences").hidden = true;
-  field("choice-board-link").hidden = true;
+  field("conversation-nav").hidden = true;
   field("home-link").href = "/companion";
   if (!session) status = companionInvite ? "Joining the conversation…" : "Ask the host for a partner link.";
 }
 saveSession(session);
 render();
 initSymbols().catch(() => showError("Symbols couldn’t load. You can still type."));
-if (!companion && navigator.mediaDevices?.getUserMedia && window.AudioContext && window.AudioWorkletNode) {
+if (!companion) {
   fetch("/api/health", { cache: "no-store" }).then((response) => response.json()).then((health) => {
-    micAvailable = Boolean(health.model);
+    field("bench-link").hidden = !health.model;
+    micAvailable = Boolean(health.model && navigator.mediaDevices?.getUserMedia && window.AudioContext && window.AudioWorkletNode);
     render();
   }).catch(() => {});
 }

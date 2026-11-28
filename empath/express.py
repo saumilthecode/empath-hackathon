@@ -17,6 +17,7 @@ class ExpressSessions:
         self.owners = {}
         self.pulse_owner = None
         self.pulse_lease = 0
+        self._reset_pulse = None
 
     def prune(self):
         now = time.monotonic()
@@ -29,7 +30,7 @@ class ExpressSessions:
         for token in expired:
             self.remove(token)
         if self.pulse_lease <= now:
-            self.pulse_owner = None
+            self._release_pulse()
 
     def create(self, *, care=False):
         with self.lock:
@@ -40,7 +41,8 @@ class ExpressSessions:
             viewer = secrets.token_hex(24)
             self.sessions[viewer] = {"owner": owner, "message": None, "response": None,
                                      "expires": time.monotonic() + SESSION_SECONDS, "lease": 0,
-                                     "care": care, "context": "unknown", "feedback": None}
+                                     "care": care, "context": "unknown",
+                                     "caregiver_observation": "", "sense_scene": "", "feedback": None}
             self.owners[owner] = viewer
             return {"owner": owner, "viewer": viewer}
 
@@ -48,18 +50,25 @@ class ExpressSessions:
         entry = self.sessions.pop(viewer)
         del self.owners[entry["owner"]]
         if self.pulse_owner == entry["owner"]:
-            self.pulse_owner = None
+            self._release_pulse()
 
-    def state(self, entry, care):
+    def _release_pulse(self):
+        if self._reset_pulse is not None:
+            self._reset_pulse()
+        self.pulse_owner, self.pulse_lease, self._reset_pulse = None, 0, None
+
+    def state(self, entry, care, *, caregiver=False):
         if entry is None:
             return {"active": False, "message": None, "response": None}
         state = {"active": True, "message": entry["message"], "response": entry["response"]}
         if care:
             state.update(context=entry["context"], feedback=entry["feedback"])
+            if caregiver:
+                state["caregiver_observation"] = entry["caregiver_observation"]
         return state
 
     def update(self, owner, action, text=None, guidance=None, *, care=False, details=None,
-               read_notice=None, include_observation=False):
+               read_notice=None, include_observation=False, renew=True, renew_pulse=False):
         with self.lock:
             self.prune()
             viewer = self.owners.get(owner)
@@ -82,12 +91,12 @@ class ExpressSessions:
                     entry.update(response=None, feedback=None)
             elif action == "clear":
                 entry.update(message=None, response=None, feedback=None)
-            if entry["message"]:
+            if renew and entry["message"]:
                 entry["lease"] = time.monotonic() + SENDER_LEASE_SECONDS
             result = self.state(entry, care)
             if care:
-                result.update(pulse_enabled=pulse_enabled, pulse_notice=notice)
-                if pulse_enabled:
+                result.update(pulse_enabled=pulse_enabled, pulse_notice=notice, sense_scene=entry["sense_scene"])
+                if (renew or renew_pulse) and pulse_enabled:
                     self.pulse_lease = time.monotonic() + SENDER_LEASE_SECONDS
             return result
 
@@ -95,7 +104,7 @@ class ExpressSessions:
         with self.lock:
             self.prune()
             entry = self.sessions.get(viewer)
-            return self.state(entry if entry and entry["care"] == care else None, care)
+            return self.state(entry if entry and entry["care"] == care else None, care, caregiver=care)
 
     def respond(self, viewer, message_id, response, *, care=False, text=None):
         with self.lock:
@@ -112,12 +121,16 @@ class ExpressSessions:
                 entry["response"] = response
             return True
 
-    def set_context(self, viewer, context):
+    def set_context(self, viewer, context, observation=None):
         with self.lock:
             self.prune()
             entry = self.sessions.get(viewer)
             if entry is None or not entry["care"]:
                 return False
+            if observation is not None:
+                entry["caregiver_observation"] = observation
+            elif entry["context"] != context:
+                entry["caregiver_observation"] = ""
             entry["context"] = context
             return True
 
@@ -131,7 +144,16 @@ class ExpressSessions:
             entry["feedback"] = feedback
             return True
 
-    def attach_pulse(self, owner, enabled, clear_invitation):
+    def set_sense_scene(self, owner, scene):
+        with self.lock:
+            self.prune()
+            entry = self.sessions.get(self.owners.get(owner))
+            if not entry or not entry["care"]:
+                return False
+            entry["sense_scene"] = scene
+            return True
+
+    def attach_pulse(self, owner, enabled, reset_calibration):
         with self.lock:
             self.prune()
             entry = self.sessions.get(self.owners.get(owner))
@@ -141,12 +163,25 @@ class ExpressSessions:
                 if self.pulse_owner not in (None, owner):
                     raise ValueError("Pulse check-ins are already enabled on another communication screen.")
                 if self.pulse_owner != owner:
-                    clear_invitation()
+                    reset_calibration()
+                    self._reset_pulse = reset_calibration
                 self.pulse_owner = owner
                 self.pulse_lease = time.monotonic() + SENDER_LEASE_SECONDS
             elif self.pulse_owner == owner:
-                self.pulse_owner = None
+                self._release_pulse()
             return True
+
+    def access_pulse(self, owner, operation, *, allow_unclaimed=False):
+        """Keep authorization and the shared sensor operation in one lease interval."""
+        with self.lock:
+            self.prune()
+            if owner is not None:
+                entry = self.sessions.get(self.owners.get(owner))
+                if entry is None or not entry["care"]:
+                    return None
+            if self.pulse_owner is None:
+                return operation() if allow_unclaimed else None
+            return operation() if self.pulse_owner == owner else None
 
     def dismiss_pulse(self, owner, clear_invitation):
         with self.lock:

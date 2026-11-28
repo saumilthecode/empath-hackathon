@@ -1,0 +1,398 @@
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string_view>
+
+#include "Arduino.h"
+#include "../box3_conversation.ino"
+
+struct DrawnText {
+  std::string words;
+  int x;
+  int y;
+  int width;
+  int height;
+};
+
+class TraceCanvas : public GFXcanvas16 {
+ public:
+  TraceCanvas() : GFXcanvas16(screenWidth, screenHeight) {}
+
+  size_t print(const String& text) override {
+    if (text.length()) {
+      const int width = static_cast<int>(text.length()) * 6 * textsize_x;
+      assert(getCursorX() >= 0 && getCursorX() + width <= screenWidth);
+      lines.push_back({text.c_str(), getCursorX(), getCursorY(), width, 8 * textsize_y});
+    }
+    return Print::print(text);
+  }
+
+  std::vector<DrawnText> lines;
+};
+
+TraceCanvas traceCanvas;
+
+void tick() {
+  traceCanvas.lines.clear();
+  loop();
+}
+
+void touch(bool pressed, uint16_t x, uint16_t y) {
+  host::touch = {true, pressed, x, y};
+  tick();
+  assert(!host::touch.pending);
+}
+
+Button button(Action action) {
+  for (uint8_t i = 0; i < buttonCount; ++i) if (buttons[i].action == action) return buttons[i];
+  std::cerr << "Missing action " << static_cast<int>(action) << " in view " << static_cast<int>(view) << '\n';
+  std::abort();
+}
+
+void tap(Action action) {
+  tick();
+  const auto target = button(action);
+  const auto x = target.x + target.w / 2;
+  const auto y = target.y + target.h / 2;
+  touch(true, x, y);
+  touch(false, x, y);
+  tick();
+}
+
+void swipe(int from, int to) {
+  touch(true, 152, from);
+  touch(true, 152, (from + to) / 2);
+  touch(true, 152, to);
+  touch(false, 152, to);
+  tick();
+}
+
+void deliver(const JsonDocument& packet) {
+  std::string text;
+  serializeJson(packet, text);
+  text += '\n';
+  Serial.input.insert(Serial.input.end(), text.begin(), text.end());
+  tick();
+  tick();
+}
+
+JsonDocument latestEvent(std::string_view name) {
+  std::string line;
+  std::istringstream records(Serial.output);
+  JsonDocument result;
+  while (std::getline(records, line)) {
+    JsonDocument packet;
+    assert(!deserializeJson(packet, line));
+    if (name == (packet["event"] | "")) result = packet;
+  }
+  return result;
+}
+
+std::string screenTextBetween(int top, int bottom) {
+  std::string result;
+  for (const DrawnText& line : traceCanvas.lines) {
+    if (line.y < top || line.y + line.height > bottom) continue;
+    if (!result.empty()) result += ' ';
+    result += line.words;
+  }
+  return result;
+}
+
+void snapshot(const std::filesystem::path& directory, const char* name) {
+  for (uint8_t i = 0; i < buttonCount; ++i) {
+    const Button& rect = buttons[i];
+    assert(rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= screenWidth && rect.y + rect.h <= screenHeight);
+    for (uint8_t j = 0; j < i; ++j) {
+      const Button& other = buttons[j];
+      assert(rect.x >= other.x + other.w || other.x >= rect.x + rect.w ||
+             rect.y >= other.y + other.h || other.y >= rect.y + rect.h);
+    }
+  }
+  std::ofstream output(directory / (std::string(name) + ".rgb"), std::ios::binary);
+  for (const uint16_t pixel : host::pixels) {
+    output.put(char(((pixel >> 11) & 31) * 255 / 31));
+    output.put(char(((pixel >> 5) & 63) * 255 / 63));
+    output.put(char((pixel & 31) * 255 / 31));
+  }
+  assert(output.good());
+}
+
+uint32_t sendFixtureClip() {
+  tap(Action::RecordThem);
+  assert(view == View::Recording);
+  for (int i = 0; i < 30; ++i) tick();
+  tap(Action::StopCapture);
+  assert(view == View::ListeningWork);
+  for (int i = 0; i < 32 && sending; ++i) tick();
+  assert(waitingForCapture);
+  tick();
+  const auto started = latestEvent("audio_begin");
+  const auto sent = latestEvent("audio_end");
+  const uint32_t id = sent["capture_id"] | uint32_t(0);
+  assert(!started.isNull() && !sent.isNull());
+  assert(id != 0 && id == (started["capture_id"] | uint32_t(0)));
+  return id;
+}
+
+void verifyTranscriptScroll(std::string_view fullTranscript, const std::filesystem::path& directory) {
+  std::vector<bool> seen(readingLines.size());
+  const int top = readingTop();
+  const int bottom = readingBottom();
+  const int maxOffset = clampReadingScroll(readingHeight, readingHeight, bottom - top);
+  bool inTranscript = false;
+  bool capturedTranscript = false;
+  std::string readBack;
+  for (int count = 0; count < 20; ++count) {
+    traceCanvas.lines.clear();
+    drawReadingContent();
+    int y = top + 4 - readingOffset;
+    for (size_t index = 0; index < readingLines.size(); ++index) {
+      const auto& line = readingLines[index];
+      const bool drawn = std::any_of(traceCanvas.lines.begin(), traceCanvas.lines.end(), [&](const DrawnText& drawn) {
+        return drawn.y == y && drawn.words == line.text.c_str();
+      });
+      if (drawn) {
+        seen[index] = true;
+        if (!capturedTranscript && line.heading && line.text == "What I heard") {
+          snapshot(directory, "listen-transcript");
+          capturedTranscript = true;
+        }
+      }
+      y += line.height;
+    }
+    if (readingOffset == maxOffset) break;
+    const int previous = readingOffset;
+    swipe(bottom - 16, top + 9);
+    assert(readingOffset > previous);
+  }
+  for (size_t index = 0; index < readingLines.size(); ++index) {
+    const auto& line = readingLines[index];
+    if (line.heading) inTranscript = line.text == "What I heard";
+    if (line.text == "Possible frustration") assert(seen[index]);
+    if (inTranscript && line.text.length()) {
+      assert(seen[index]);
+      if (line.heading) continue;
+      if (!readBack.empty()) readBack += ' ';
+      readBack += line.text.c_str();
+    }
+  }
+  assert(capturedTranscript && readBack == fullTranscript && readingOffset == maxOffset);
+  snapshot(directory, "listen-delivery-bottom");
+  swipe(bottom - 16, top + 9);
+  assert(readingOffset == maxOffset);
+  for (int count = 0; count < 20 && readingOffset; ++count) swipe(top + 9, bottom - 16);
+  assert(readingOffset == 0);
+}
+
+int main(int argc, char** argv) {
+  assert(argc == 3);
+  const std::filesystem::path directory = argv[1];
+  host::ttTouch = std::string_view(argv[2]) == "tt21100";
+  setup();
+  assert(touchAddress == (host::ttTouch ? 0x24 : 0x5D));
+  canvas = &traceCanvas;
+  dirty = true;
+  tick();
+  assert(!hostReady && view == View::Home);
+  snapshot(directory, "home-disconnected");
+
+  JsonDocument ready;
+  ready["state"] = "ready";
+  ready["care_mode"] = true;
+  ready["status"] = "Microphone muted. Use Quick words to speak.";
+  const auto ranked = ready["quick_words"].to<JsonArray>();
+  for (const char* word : {"too_loud", "break", "quiet_place", "headphones"}) ranked.add(word);
+  deliver(ready);
+  assert(hostReady && view == View::Home);
+  dirty = true;
+  tick();
+  const auto pulseButton = button(Action::OpenPulse);
+  for (const DrawnText& line : traceCanvas.lines) {
+    if (line.x == 12 && line.y >= 25 && line.y < 49) {
+      assert(line.x + line.width <= pulseButton.x || line.y >= pulseButton.y + pulseButton.h);
+    }
+  }
+  assert(screenTextBetween(25, 49).find("Microphone muted. Use Quick words to speak.") != std::string::npos);
+  ready["status"] = "";
+  deliver(ready);
+  snapshot(directory, "home");
+
+  tap(Action::OpenPulse);
+  assert(view == View::Pulse);
+  JsonDocument pulse;
+  pulse["state"] = "pulse_status";
+  pulse["source"] = "Live G9 sensor";
+  pulse["bpm"] = 74;
+  pulse["baseline_bpm"] = 72;
+  deliver(pulse);
+  assert(pulseBpm == 74 && pulseBaseline == 72);
+  snapshot(directory, "pulse-live");
+  pulse["bpm"] = 0;
+  pulse["status"] = "Adjust contact.";
+  deliver(pulse);
+  assert(pulseBpm == 0 && pulseBaseline == 72 && pulseStatus == "Adjust contact.");
+  snapshot(directory, "pulse-adjust-contact");
+  pulse["status"] = "Adjust fingertip contact";
+  deliver(pulse);
+  dirty = true;
+  tick();
+  assert(screenTextBetween(86, 142) == "Adjust fingertip contact");
+  pulse["source"] = "";
+  pulse["status"] = "Waiting for pulse samples";
+  pulse["baseline_bpm"] = 0;
+  deliver(pulse);
+  dirty = true;
+  tick();
+  assert(screenTextBetween(55, 142) == "Waiting for pulse samples");
+  assert(pulseBpm == 0 && pulseBaseline == 0);
+  pulse["source"] = "Synthetic replay";
+  pulse["bpm"] = 98;
+  pulse["baseline_bpm"] = 70;
+  deliver(pulse);
+  assert(pulseSource == "Synthetic replay" && pulseBpm == 98 && pulseBaseline == 70);
+  snapshot(directory, "pulse-replay");
+  tap(Action::Home);
+  assert(view == View::Home);
+
+  tap(Action::RecordThem);
+  assert(view == View::Recording);
+  snapshot(directory, "listen-recording");
+  tap(Action::CancelClip);
+  assert(view == View::Home);
+
+  const uint32_t firstId = sendFixtureClip();
+  snapshot(directory, "listen-processing");
+  JsonDocument review = ready;
+  const char* question = "Could you clarify which instructions we should complete before tomorrow morning?";
+  const char* fullTranscript = "I put our red folder next to our library books before lunch. We can leave it there until "
+                               "the end of the day. I will put the blue folder next to it and lock the library later. "
+                               "This is the last line, final moon.";
+  review["capture_id"] = firstId;
+  review["draft_capture_id"] = firstId;
+  review["capture_revision"] = 1;
+  review["draft"] = question;
+  review["draft_id"] = "test-review";
+  review["listen_review"] = true;
+  review["recorded"] = true;
+  review["listen_tone"] = "Possible frustration";
+  review["listen_feedback"] = "The instructions changed twice.";
+  review["feedback_source"] = "ai";
+  review["transcript"] = fullTranscript;
+  review["explanation"] = "The speaker paused after the first sentence. The final sentence was slower.";
+  deliver(review);
+  assert(view == View::ListenReview);
+  dirty = true;
+  tick();
+  assert(screenTextBetween(0, readingTop()).find("Listen") != std::string::npos);
+  assert(screenTextBetween(readingTop(), readingBottom()).find(question) != std::string::npos);
+  assert(screenTextBetween(0, readingBottom()).find("Possible frustration") == std::string::npos);
+  assert(std::any_of(readingLines.begin(), readingLines.end(), [](const ReadingLine& line) {
+    return line.text == "Possible frustration";
+  }));
+  snapshot(directory, "listen-review");
+  verifyTranscriptScroll(fullTranscript, directory);
+  tap(Action::Home);
+  assert(view == View::Home);
+
+  const uint32_t canceledId = sendFixtureClip();
+  assert(canceledId != firstId);
+  // Touch the center of the expected Cancel area directly.
+  touch(true, 160, 201);
+  touch(false, 160, 201);
+  tick();
+  assert(view == View::Home);
+  assert(latestEvent("audio_cancel")["capture_id"] == canceledId);
+  const uint32_t nextId = sendFixtureClip();
+  assert(nextId != canceledId);
+  review["capture_id"] = canceledId;
+  review["draft_capture_id"] = canceledId;
+  review["capture_revision"] = 2;
+  review["draft_id"] = "late-review";
+  deliver(review);
+  assert(view == View::ListeningWork && waitingForCapture && draftId != "late-review");
+  review["capture_id"] = nextId;
+  review["draft_capture_id"] = nextId;
+  review["capture_revision"] = 3;
+  review["draft_id"] = "new-review";
+  const char* longQuestion = "Which responsibilities, appointments, transportation and documentation expectations changed unexpectedly?";
+  review["draft"] = longQuestion;
+  deliver(review);
+  assert(view == View::ListenReview && draftId == "new-review");
+  dirty = true;
+  tick();
+  assert(screenTextBetween(readingTop(), readingBottom()).find(longQuestion) != std::string::npos);
+  snapshot(directory, "listen-long-question");
+  tap(Action::Home);
+  ready["capture_revision"] = captureRevision;
+
+  ready["checkin_id"] = "sound-invitation";
+  ready["checkin_text"] = "The room got louder.";
+  deliver(ready);
+  assert(view == View::QuickWords && attentionHighlight);
+  assert(screenTextBetween(0, 55).find("The room got louder.") == std::string::npos);
+  snapshot(directory, "check-in");
+  tap(Action::DismissCheckIn);
+  assert(view == View::Home);
+  assert(latestEvent("care_dismiss")["checkin_id"] == "sound-invitation");
+  ready.remove("checkin_id");
+  ready.remove("checkin_text");
+  deliver(ready);
+
+  tap(Action::QuickWords);
+  assert(view == View::QuickWords);
+  const auto quiet = button(Action::QuietPlace);
+  const int x = quiet.x + quiet.w / 2;
+  const int y = quiet.y + quiet.h / 2;
+  touch(true, x, y);
+  const auto changed = ready["quick_words"].to<JsonArray>();
+  for (const char* word : {"water", "break", "help", "okay"}) changed.add(word);
+  deliver(ready);
+  assert(actionAt(x, y) == Action::QuietPlace);
+  touch(false, x, y);
+  tick();
+  assert(view == View::QuickSpoken);
+  assert(latestEvent("quick_speak")["key"] == "quiet_place");
+  assert(latestEvent("share").isNull());
+  stopPlayback();
+  tap(Action::QuickWords);
+  snapshot(directory, "quick-words");
+  tap(Action::AllWords);
+  snapshot(directory, "all-words-first");
+  tap(Action::NextWords);
+  snapshot(directory, "all-words-last");
+  const auto longLabel = button(Action::QuietPlace);
+  dirty = true;
+  tick();
+  for (const char* word : {"Somewhere", "quiet"}) {
+    const auto drawn = std::find_if(traceCanvas.lines.begin(), traceCanvas.lines.end(), [word](const DrawnText& line) {
+      return line.words == word;
+    });
+    assert(drawn != traceCanvas.lines.end());
+    assert(drawn->x >= longLabel.x && drawn->x + drawn->width <= longLabel.x + longLabel.w);
+    assert(drawn->y >= longLabel.y && drawn->y + drawn->height <= longLabel.y + longLabel.h);
+  }
+  tap(Action::FixedWords);
+  assert(fixedWords && view == View::QuickWords);
+  assert(actionAt(50, 73) == Action::TooLoud);
+  snapshot(directory, "quick-words-fixed");
+  const auto reranked = ready["quick_words"].to<JsonArray>();
+  for (const char* word : {"headphones", "water", "okay", "break"}) reranked.add(word);
+  deliver(ready);
+  tap(Action::Home);
+  tap(Action::QuickWords);
+  assert(actionAt(50, 73) == Action::TooLoud && actionAt(200, 73) == Action::Break);
+  assert(actionAt(50, 130) == Action::Space && actionAt(200, 130) == Action::Help);
+  tap(Action::AllWords);
+  tap(Action::FixedWords);
+  assert(!fixedWords && view == View::QuickWords);
+  assert(actionAt(50, 73) == Action::Headphones && actionAt(200, 73) == Action::Water);
+
+  disconnect();
+  tick();
+  assert(view == View::Home && !hostReady);
+  std::free(micPcm);
+  std::free(speakerPcm);
+  std::cout << argv[2] << " display, serial fixtures, and touchscreen scenarios passed\n";
+}

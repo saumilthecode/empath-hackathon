@@ -28,7 +28,8 @@ def classroom_exchange(child, caregiver, url):
     expect(child.locator("#activity")).to_contain_text("Noisy classroom")
     caregiver.wait_for_timeout(2500)
 
-    child.get_by_role("button", name="Request a check-in").click()
+    child.get_by_role("button", name="Check in", exact=True).click()
+    child.get_by_role("button", name="Choose a message").click()
     child.get_by_role("button", name="Too loud", exact=True).click()
     expect(caregiver.locator("#waiting")).to_be_visible()
     child.wait_for_timeout(3600)
@@ -116,7 +117,7 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         folder = Path(temporary)
-        with demo_server(args.server_python, True, folder) as url:
+        with demo_server(args.server_python, True, folder, communication_only=True) as url:
             capture(url, folder)
         assemble(folder, output)
 

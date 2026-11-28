@@ -71,10 +71,10 @@ def start_conversation(page, usb):
     expect(page.locator("#pulse-graph")).to_be_visible()
     page.wait_for_function("fetch('/api/pulse').then(r => r.json()).then(v => v.samples.length > 30)")
     if not usb:
-        expect(page.locator("#pulse-status")).to_have_text("Rehearsal mode. Synthetic pulse is streaming.")
-        expect(page.locator("#pulse-value")).to_have_text(re.compile(r"7[3-7] bpm"), timeout=16000)
+        expect(page.locator("#pulse-status")).to_have_text("Synthetic pulse replay")
+        expect(page.locator("#pulse-value")).to_have_text(re.compile(r"(?:6[8-9]|7[0-2]) bpm"), timeout=16000)
         page.get_by_role("button", name="Set baseline").click()
-        expect(page.locator("#pulse-baseline")).to_have_text(re.compile(r"7[3-7] bpm"))
+        expect(page.locator("#pulse-baseline")).to_have_text("70 bpm")
         return time.perf_counter()
 
 
@@ -83,7 +83,7 @@ def verify_captions(page):
     captions = page.get_by_role("log").locator("article")
     expect(captions.nth(0)).to_contain_text(re.compile("demo.*crash", re.I), timeout=18000)
     expect(captions.nth(1)).to_contain_text(re.compile("that.s great|that is great", re.I), timeout=18000)
-    expect(page.get_by_role("heading", name="Suggested clarification")).to_be_visible()
+    expect(page.get_by_role("heading", name="You could ask")).to_be_visible()
     page.get_by_text("Text-only comparison").click()
     expect(page.locator("#text-interpretation")).to_have_text("Possible ambiguity")
     page.get_by_role("button", name="Stop listening").click()

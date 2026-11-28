@@ -1,3 +1,5 @@
 openai-whisper==20250625
+certifi>=2025.11.12
+praat-parselmouth==0.4.7
 pyserial==3.5
 qrcode==8.2
