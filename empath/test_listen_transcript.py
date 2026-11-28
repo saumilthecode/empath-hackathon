@@ -28,7 +28,9 @@ class ListenTranscriptTest(unittest.TestCase):
                                                     "pcm": b"sample", "capture_id": capture_id})
 
     def test_clear_refusal_stays_literal_and_skips_provider(self):
-        for phrase in ("No, thanks.", "Please stop.", "I don’t want to move.", "Do not record me."):
+        for phrase in ("No, thanks.", "Please stop.", "I don’t want to move.", "Do not record me.",
+                       "Nope, I'd rather stay here.", "I'd prefer not to discuss it.",
+                       "Not today.", "Please don't follow me.", "I'd prefer not to discuss it, is that okay?"):
             with self.subTest(phrase=phrase), patch("talk_box.request_feedback") as provider:
                 self.audio(7, phrase, {"level_dbfs": -19, "f0_mean_hz": 370, "pitch_span": 6.5})
                 packet = self.bridge.send_state.call_args.args[0]
@@ -37,6 +39,45 @@ class ListenTranscriptTest(unittest.TestCase):
                 self.assertEqual(packet["feedback_source"], "local")
                 self.assertEqual(packet["listen_tone"], "The wording sounds direct")
                 provider.assert_not_called()
+
+    def test_direct_recording_refusal_stays_out_of_later_provider_context(self):
+        self.audio(1, "The projector is on.", {})
+        with patch("talk_box.request_feedback", return_value=None) as provider:
+            self.audio(2, "Please don't record me.", {})
+            self.assertEqual(self.box.draft["source"], "Please don't record me.")
+            provider.assert_not_called()
+            self.audio(3, "Let's wrap up soon.", {})
+            self.assertEqual(provider.call_args.kwargs["history"], ("The projector is on.", ""))
+
+    def test_actionable_question_survives_length_limit_and_conflicting_context(self):
+        self.box.configure_listen(self.box.token, enabled=False)
+        self.audio(1, "The old copy failed.", {})
+        self.audio(2, "Could you send the good copy later?", {"pitch_span": 1.2, "words_per_second": 1.8})
+        self.assertEqual(self.box.draft["text"], "What time do you mean by “later”?")
+        self.audio(3, "Let's wrap up soon.", {})
+        self.assertEqual(self.box.draft["text"], "Should I stop now or finish this part?")
+
+    def test_unfamiliar_indirect_request_is_tentatively_explained_offline(self):
+        self.box.configure_listen(self.box.token, enabled=False)
+        self.audio(1, "This paragraph could use another pass.", {})
+        self.assertEqual(self.box.draft["source"], "This paragraph could use another pass.")
+        self.assertIn("may be asking", self.box.draft["feedback"])
+        self.assertEqual(self.box.draft["text"], "What change would help?")
+
+    def test_empty_audio_produces_no_review_or_provider_request(self):
+        with patch("talk_box.request_feedback") as provider:
+            for capture_id, reason, message in ((1, "low activity", "Clip too quiet"),
+                                                 (2, "clip length", "Clip too short or incomplete"),
+                                                 (3, None, "No words recognized")):
+                with self.subTest(reason=reason):
+                    self.transcribe.return_value = ("", {"reason": reason})
+                    self.box.event(self.bridge, self.box.token, {"event": "audio", "mode": "clarify",
+                                                                "pcm": b"sample", "capture_id": capture_id})
+                    packet = self.bridge.send_state.call_args.args[0]
+                    self.assertIn(message, packet["status"])
+                    self.assertEqual((packet["capture_id"], packet["draft_capture_id"]), (capture_id, 0))
+                    self.assertIsNone(self.box.draft)
+            provider.assert_not_called()
 
     def test_listen_stays_private_and_explicit_share_contains_only_the_question(self):
         viewer = self.room["viewer"]

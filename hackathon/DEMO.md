@@ -1,6 +1,6 @@
-# Caregiver-first live demo
+# EMpath live demo
 
-In a classroom, an adult can notice that something changed and still be unsure what a student needs. EMpath gives the student a way to share the need and tell the adult whether the response helped. Use consenting adult teammates as role-players. The classroom and playtime scenes are scripted, so nobody needs to recreate overload or distress.
+The teacher says “Let’s wrap up soon.” The student uses **Listen** to ask when to stop, then uses **Quick Words** to request a quieter place to finish. Use consenting adult teammates as role-players. Keep the classroom and playtime demonstrations scripted.
 
 ## People, screens and setup
 
@@ -13,11 +13,11 @@ In a classroom, an adult can notice that something changed and still be unsure w
 
 1. Start the local server with `make empath`. Open **Quick Words** and the offline slide deck on the demo Mac. If demonstrating **Record my words**, grant Chrome access and verify the cached model starts offline. Rehearse with the turtle’s BOX‑3 or the browser choice board. [Quick Words](http://127.0.0.1:8765/communicate) · [Setup](../README.md#run-the-demo)
 2. Connect the turtle’s USB data cable. The PulseSensor’s signal goes to G9 on the BOX‑3 Bread dock. [Wiring](../firmware/box3_conversation/README.md) · [Plush turtle plan](../hardware/plush-turtle/README.md)
-3. Expand **Connect the turtle’s BOX-3**, choose **Find USB ports**, select the BOX‑3 and connect. When demonstrating the handoff, choose **Set up caregiver view** and **Open caregiver view**. Put only the caregiver window on the projector in extended display mode. Start the final run in a fresh session.
+3. In [Operator tools](http://127.0.0.1:8765/communicate#operator), expand **Connect the turtle’s BOX-3**, choose **Find USB ports**, select the BOX‑3 and connect. For the handoff, choose **Set up caregiver view** and **Open caregiver view**. Use extended display mode and project only the caregiver window. Start the final run in a fresh session.
 
 The student can choose **Quick words → Too loud** to speak through the turtle. If the short board offers other phrases, open **All words** for the fixed choices. To show the handoff, choose **Share to Mac → Share** after playback. The caregiver’s reply goes back to the BOX‑3. Under **Feedback**, choose **Hear reply** and then say whether the support helped. The child’s browser also offers feedback. Capture or mirror a student screen only for a planned view with a consenting adult and scripted text.
 
-4. For the optional sensor segment, in **Pulse**, choose **Enable pulse check-ins** to show the source, contact guidance and live trace. Have the adult role-player rest a fingertip lightly on the sensor. Once the reading is steady, choose **Set resting baseline**. Pulse works before a caregiver view is opened. Use **Check in** to bring a private invitation into view and **Choose a message** to move to the board. A new wearer session starts with a fresh estimate and baseline.
+4. For the optional sensor segment, choose **Enable pulse check-ins** on Quick Words, then open **Operator tools → Pulse setup and calibration**. The adult role-player rests a fingertip lightly on the sensor. Choose **Set resting baseline** when the estimate is steady. Pulse works before a caregiver view is opened. **Check in → Choose a message** opens the board on demand. A new wearer session starts with a fresh estimate and baseline.
 5. Run the [stage preflight](STAGE-CHECK.md), then try the live flow once with USB and once with the sensor disconnected. Put the backup video and projection PDF on the desktop. Print the [paper choice board](emexpress-paper-board.pdf) on A4. Turn off notifications, stop background apps using the serial port, and confirm the projector displays the intended window.
 
 ## Primary stage exchange on the turtle
@@ -47,21 +47,21 @@ To show the speech path, the student can choose **Record my words**, say “Can 
 
 ## Contrast scene · playtime
 
-In the rehearsal server, open **Sensor replay rehearsal** on the child’s view and choose **Noisy classroom** after the automatic pulse invitation appears. The trained demo tree uses the replayed pulse rise, synthetic sound and synthetic turtle motion to offer a private sound-related check-in. Switch to **Active play** with the same pulse. The automatic invitation disappears and the child can still open a manual check-in. The readings and the training labels are synthetic and illustrate a proposed prompt policy. [Training script](../scripts/train-turtle-checkin.py)
+On the rehearsal server, open **Operator tools → Sensor replay rehearsal**. Choose **Noisy classroom** and use the replayed rise. The fitted tree uses the synthetic pulse, sound and turtle movement to offer a private sound-related check-in. At the same pulse, choose **Active play**. The automatic invitation clears and the wearer can still open a manual check-in. Read the three source labels under **Check-in diagnostics**. The training labels represent the team’s proposed prompt policy. [Training script](../scripts/train-turtle-checkin.py)
 
 Open a fresh session and have the caregiver share **Playtime**. Use the same labeled synthetic waveform as in the classroom rehearsal, or show the [two-context comparison](empath-same-pulse.png). The student can dismiss the private prompt or explicitly share that they are okay. The caregiver can acknowledge that response and allow play to continue. With dismissal alone, the caregiver sees no new confirmed need. This is a scripted comparison of context and confirmation.
 
-To show the automatic timing, launch `make empath-rehearsal`. In [Quick Words](http://127.0.0.1:8766/communicate), choose **Enable pulse check-ins** and **Use pulse replay**. Wait for a stable estimate and select **Play rise from 70 BPM**. Allow about 20 seconds for the private invitation. To repeat, stop and restart the replay. For a short pitch, show the [labeled automatic prompt screenshot](empath-pulse-rehearsal.png) and keep the main exchange live.
+To show the automatic timing, launch `make empath-rehearsal`. In [Quick Words](http://127.0.0.1:8766/communicate), choose **Enable pulse check-ins**, then open **Operator tools** and choose **Use pulse replay**. Wait for a stable estimate and select **Play rise from 70 BPM**. Allow about 20 seconds for the private invitation. To repeat, stop and restart the replay. For the preliminary pitch, use slide 7 and keep the main communication exchange live.
 
 ## Live turtle with pulse replay
 
 For this sequence, start the replay-enabled server with `make empath-rehearsal` and use port 8766.
 
-1. Pair the turtle in EMexpress. On the turtle, tap **Listen**, have the teacher speak, then tap **Done**. Swipe up to see the full result and choose **Ask aloud**. Return to Home.
-2. Open **Sensor replay rehearsal**. Live sensing starts automatically once the BOX‑3 is paired. Leave the turtle still in a quiet room while the baseline settles. Use **Reset quiet baseline** if pairing happened in a noisy room.
+1. Pair the turtle from **Operator tools** in Quick Words. On the turtle, tap **Listen**, have the teacher speak, then tap **Done**. Swipe for the full result and choose **Ask aloud**. Return to Home.
+2. Open **Check-in diagnostics**. Live sensing starts automatically once the BOX‑3 is paired. Leave the turtle still in a quiet room while the baseline settles. Use **Reset quiet baseline** if pairing happened in a noisy room.
 3. For the sound-only scene, leave the pulse replay off. Introduce a few seconds of room sound near the still turtle. It briefly highlights the green **What do you need?** board. Tap **Too loud** to speak or **Not now** to dismiss. **All words** remains available.
-4. To show the pulse comparison, choose **Enable pulse check-ins**. In the main **Pulse** panel, choose **Use pulse replay**, then **Play rise from 70 BPM** once available. The replay goes to about **100 BPM**. Set **Noisy classroom** in the caregiver view. Introduce sound near the turtle at rest and show which words it offers first.
-5. Stop the room sound, choose **Playtime**, and gently move the turtle. Check that movement rises and **No automatic invitation during active play** appears after the previous invitation clears. Keep **Synthetic replay** visible in the **Pulse** panel throughout the comparison. Then choose **Use live G9 pulse**.
+4. To show the pulse comparison, choose **Enable pulse check-ins**. In **Pulse setup and calibration**, choose **Use pulse replay**, then **Play rise from 70 BPM** once available. The replay goes to about **100 BPM**. Set **Noisy classroom** in the caregiver view. Introduce sound near the turtle at rest and show which words it offers first.
+5. Stop the room sound, choose **Playtime**, and gently move the turtle. Check the model decision and its explanation under **Check-in diagnostics**. Keep the **Synthetic replay** label visible for pulse and check that the sound and movement rows show live sources. Then choose **Use live G9 pulse**.
 
 Use the simulated sound and movement presets if the venue makes the live comparison difficult. The presets remain labeled in the sensor panel and use the same fitted decision tree. Manual **Check in** is available throughout.
 
@@ -81,7 +81,7 @@ The built-in BOX‑3 mic supplies the live sound level if HW‑485 A0 clips. The
 
 ## Capture for the backup and rehearsal gate
 
-- The [25-second classroom backup](empath-demo-backup.mp4) is a silent capture of the actual app. Both sides show scripted choices and use the manual check-in. The [seven-slide offline PDF](empath-pitch-offline.pdf) contains labeled firmware renders and a caregiver screenshot. Use `make empath-record-care` on the demo Mac to regenerate the clip with Playwright’s FFmpeg component and system FFmpeg installed.
+- The [25-second classroom backup](empath-demo-backup.mp4) is a silent capture of a scripted manual check-in. The [ten-slide offline PDF](empath-pitch-offline.pdf) includes firmware renders, the caregiver handoff and the labeled replay. Use `make empath-record-care` on the demo Mac to regenerate the clip with Playwright’s FFmpeg component and system FFmpeg installed.
 - Run one complete rehearsal with adult teammates, including Listen, the caregiver window waiting, the confirmed share, the accommodation, and the student’s feedback. The team can capture additional bench or synthetic clips for the longer finals slot. Keep window titles and session links outside the frame.
 - Play the MP4 and open the PDF on the demo Mac with Wi-Fi off. Check that the care reply and student feedback are readable from across the room. Keep both files together with the deck.
 - If the student uses **Hear my draft** during rehearsal, use headphones for the private preview.

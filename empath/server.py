@@ -15,14 +15,14 @@ from urllib.parse import parse_qs, urlsplit
 import wave
 
 from box3 import MAX_CAPTURE_BYTES, SAMPLE_RATE, ports as box_ports
-from care_box import CareBoxSession, NOTICE_TEXT, pulse_notice
+from care_box import CareBoxSession, NOTICE_TEXT, pulse_notice, sense_diagnostics
 from conversation import assist
 from express import ExpressSessions
 from listen_feedback import ListenSettings
 from natural_voice import VOICE_PRESETS
 from talk_box import TalkBox
 from talk_sessions import INVITE_SECONDS, MESSAGE_LIMIT, TalkSessions
-from turtle_checkin import DEMO_BASELINE_BPM, SCENES, rehearsal_checkin
+from turtle_checkin import DEFAULT_QUICK_WORDS, DEMO_BASELINE_BPM, SCENES, rehearsal_checkin
 
 
 STATIC = Path(__file__).with_name("web")
@@ -565,6 +565,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         if box is None:
             box = self.server.care_box.snapshot(owner)
         attached = box.get("attached")
+        reading = None
         if self.server.pulse is not None and (attached or live is not None or state["pulse_enabled"]):
             reading = self.server.express.access_pulse(owner, self.server.pulse.snapshot,
                                                       allow_unclaimed=bool(attached))
@@ -577,21 +578,32 @@ class RequestHandler(BaseHTTPRequestHandler):
         if self.server.demo_fusion or live is not None or attached:
             state["turtle_rehearsal"] = None
             state["demo_pulse_reference"] = DEMO_BASELINE_BPM if self.server.demo_fusion else None
+        decision = None
         if live is not None:
-            state["turtle_rehearsal"], state["pulse_notice"] = live
-            return
-        summary = NOTICE_TEXT.get(notice, "")
-        if self.server.demo_fusion:
+            decision, notice = live
+        elif self.server.demo_fusion and state["sense_scene"]:
             scene = state["sense_scene"]
-            if scene:
-                decision = rehearsal_checkin(scene, raised=notice == "rehearsal")
-                state["turtle_rehearsal"] = decision
-                if notice == "rehearsal":
-                    if decision["action"] == "none":
-                        state["pulse_notice"], summary = None, ""
-                    elif decision["action"] == "sound":
-                        summary = "The replay shows a louder room."
-        self.server.care_box.set_private_notice(owner, summary)
+            decision = rehearsal_checkin(scene, raised=notice in ("rehearsal", "pulse"))
+            draft = box.get("draft")
+            decision["draft_busy"] = bool(draft and not draft.get("listen"))
+            action = "waiting" if decision["draft_busy"] else decision["action"]
+            offered, decision["dismissed"] = self.server.express.replay_invitation(owner, scene, action)
+            if notice != "button":
+                if offered == "sound":
+                    notice = notice or "sound"
+                elif offered != "general":
+                    notice = None
+        if decision is not None:
+            state["turtle_rehearsal"] = decision
+        state["pulse_notice"] = notice
+        state["emsense"] = sense_diagnostics(decision, notice, reading, enabled=state["pulse_enabled"],
+                                             context=state["context"])
+        if live is None:
+            summary = NOTICE_TEXT.get(notice, "")
+            if notice in ("sound", "rehearsal", "pulse") and decision and decision["action"] == "sound":
+                summary = "The replay shows a louder room."
+            words = decision["quick_words"] if decision else DEFAULT_QUICK_WORDS
+            self.server.care_box.set_private_notice(owner, summary, words)
 
 
 def voice_preset(body):

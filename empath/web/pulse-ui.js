@@ -12,6 +12,7 @@ const value = document.getElementById("pulse-value");
 const baseline = document.getElementById("pulse-baseline");
 const calibrate = document.getElementById("pulse-calibrate");
 const support = document.getElementById("pulse-support");
+const listen = document.getElementById("listen");
 const notice = document.getElementById("pulse-notice");
 const noticeText = document.getElementById("pulse-notice-text");
 const express = document.getElementById("pulse-express");
@@ -108,7 +109,7 @@ function render() {
   calibrate.hidden = integrated;
   calibrate.disabled = !reading.pulse_bpm;
   calibrate.textContent = reading.baseline_bpm ? "Set new baseline" : "Set baseline";
-  const reason = manualPause ? "manual" : reading.support_reason;
+  const reason = manualPause ? "manual" : listen.dataset.handlingAudio === "true" ? null : reading.support_reason;
   notice.hidden = !reason;
   const prompt = reason === "baseline" ?
     (reading.simulated ? "The rehearsal signal stayed above baseline. Open a private draft to continue the rehearsal." :
@@ -166,6 +167,7 @@ connectButton.addEventListener("click", () => {
 device.addEventListener("focus", refreshDevices);
 scan.addEventListener("click", scanBluetooth);
 calibrate.addEventListener("click", () => refreshPulse("baseline"));
+listen.addEventListener("listenactivitychange", render);
 support.addEventListener("click", () => {
   manualPause = true;
   render();
@@ -183,4 +185,6 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refreshPulse();
 });
 refreshPulse();
-refreshDevices();
+document.getElementById("listen-operator").addEventListener("toggle", (event) => {
+  if (event.target.open) refreshDevices();
+});

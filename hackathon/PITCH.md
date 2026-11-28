@@ -1,11 +1,10 @@
 # EMpath hackathon pitch
 
-**Understanding the unspoken**  
-One turtle that helps autistic children understand what someone said and communicate what would help them.
+One turtle helps autistic people ask what someone means and say what would help.
 
-**Prelims** · Five minutes including the live demo, followed by two minutes for questions. **Finals** · Ten minutes including the demo, followed by five minutes for questions. The slide limit is ten. This stage deck uses seven.
+**Prelims** · Five minutes including the live demo, followed by two minutes for questions. **Finals** · Ten minutes including the demo, followed by five minutes for questions. The stage deck has ten slides.
 
-Open the [local projection PDF](empath-pitch-offline.pdf) full-screen. The [editable local source](empath-pitch.html) uses the project font and bundled images. The [team Google Slides draft](https://docs.google.com/presentation/d/1dI4jIujyuXwmvyhtrsfEwGyTzmJ0ZG0vQAsxVxsjnFI/edit) has a different ten-slide sequence and describes the working caregiver handoff as future work. The timing below follows the local PDF.
+Open the [offline projection PDF](empath-pitch-offline.pdf) full-screen. Edit the current deck in [Canva](https://www.canva.com/design/DAHcP7-6Eh0/QobrozbIk01wpfgwBtuPrg/edit).
 
 ## Short pitch
 
@@ -17,27 +16,29 @@ Use two consenting adult teammates to play the student and teacher. Introduce th
 
 | Clock | Screen | Speaker and operator |
 | --- | --- | --- |
-| 0:00–0:25 | 1 · EMpath | Introduce the team. Hold up the actual prototype. “Some autistic students can talk comfortably at one moment and want another way to communicate the next. Our turtle helps a student ask what someone means, then tell them what would help. Two of us will act out the exchange.” |
-| 0:25–0:55 | 2 · Classroom | Teacher says, “Let’s wrap up soon.” Pause. “Does that mean pencils down now, or do I have time for one more line? At the same time, my teacher may see me cover my ears and wonder what I want. There are two people here with questions. Each can ask the other.” |
-| 0:55–1:50 | 3 · Listen, then the physical turtle | The student taps **Listen**, the teacher repeats the line and the student taps **Done**. Read the question actually shown, or ask in the student’s own words. The teacher answers, “You have two minutes.” “Whisper transcribes that short clip on the Mac. Acoustic signal processing measures delivery, such as pace and pauses. The suggested question is private until I choose **Ask aloud**. Only the teacher knows how much time I have.” |
-| 1:50–3:15 | 4 · Quick Words, then caregiver projection | Teacher shares **Noisy classroom**. Show the caregiver window waiting. The student taps **Quick words → Too loud** on the BOX-3. If the tile is absent, open **All words**. Let the turtle speak, then pause on the still-waiting caregiver screen. Choose **Share to Mac → Share**. The teacher reads the confirmed request, selects **Offer a quieter space** and points to a quieter table. Student opens **Feedback**, chooses **Hear reply**, then **That helped**. Read the received feedback aloud. End sharing. |
-| 3:15–3:55 | 5 · Optional check-in | “Here’s the optical sensor on the table. We wired it to G9. The wearer can enable Pulse and set a resting baseline with steady contact. Now consider a *synthetic replay* from 70 to 100. In a noisy class, with the turtle still, it can offer quieter words. During active play, with the turtle moving, the same pulse can leave the board alone. The microphone measures room level, and the accelerometer measures the turtle. The student can dismiss the invitation.” |
-| 3:55–4:30 | 6 · Feasibility | “The same Mac runs both views. In 20 scripted exchanges, the shared message appeared on the caregiver screen in a median 397 milliseconds. The browser can also handle the whole handoff with symbols and text. That lets us try the workflow on an existing computer before asking a school to take on special hardware.” |
-| 4:30–4:55 | 7 · Pilot and close | “We want to know whether the student got the change they asked for. We’ll invite adult pairs to use their usual communication methods and then try EMpath, varying the order. We’ll record what the teacher understood, what they actually offered, and whether the student felt in control. We have engineering checks today. Testing with participants comes next.” |
-| 4:55–5:00 | Hold slide 7 | Thank the judges and open the two-minute Q&A. |
+| 0:00–0:20 | 1 · EMpath | Introduce the team and hold up the prototype. “Our turtle helps a student ask what someone means, then say what would help. Two of us will act out the exchange.” |
+| 0:20–0:40 | 2 · A classroom, two questions | The teacher says, “Let’s wrap up soon.” The student wants a finish time and a quieter place to work. |
+| 0:40–0:55 | 3 · One turtle, two tools | Point out Listen and Quick Words. Hold up the physical unit alongside the labeled plush design reference. |
+| 0:55–1:38 | 4 · Listen | The student taps **Listen**, the teacher repeats the line, and the student taps **Done**. Review the question. Ask it aloud and have the teacher confirm, “You have two minutes.” |
+| 1:38–1:50 | 5 · How Listen works | “Whisper transcribes the clip on the Mac. We measure how the words were delivered. The result gives the student one question to ask and keeps the original words.” |
+| 1:50–3:15 | 6 · Quick Words and caregiver view | Teacher shares **Noisy classroom**. Show the caregiver window waiting. Tap **Quick Words → Too loud** on the BOX‑3. Open **All Words** if needed. After the phrase plays, choose **Share to Mac → Share**. The teacher offers a quieter place. The student chooses **Hear reply**, then **That helped**. End sharing. |
+| 3:15–3:55 | 7 · Same pulse, different response | “Both scenes replay a rise from 70 to 100 BPM. This is synthetic data. In the classroom example, the tree offers a private check-in. During active play, it leaves the board alone. The student can always ask for help.” |
+| 3:55–4:12 | 8 · What changes | Point out one difference from a caption or a sensor alert. The student gets a question they can ask or a check-in they control. |
+| 4:12–4:45 | 9 · What we tested | “One Mac runs both views and the sensor-free browser fallback. Our median was 397 ms from Share to the caregiver screen across 20 scripted exchanges. Next we’ll check fit and ask adult pairs whether they understood the message and felt in control.” |
+| 4:45–5:00 | 10 · Back to the classroom | Repeat the student’s question about a quieter place and thank the judges. Open the two-minute Q&A. |
 
-**Time cuts.** If Listen is still processing at 1:30, cancel and use the labeled firmware screen on slide 3. Begin the caregiver exchange by 1:50. If the physical handoff stalls for ten seconds, switch immediately to **Check in → Choose a message** in the browser. If the browser or projection is unavailable, narrate the [25-second recorded software rehearsal](empath-demo-backup.mp4) or use the two screenshots on slide 4. Start slide 5 at 3:15. The source label stays visible whenever a replay is shown.
+**Time cuts.** If Listen is still processing at 1:30, cancel and use slide 4. Begin the caregiver exchange by 1:50. If the physical handoff stalls for ten seconds, use **Check in → Choose a message** in the browser. If projection or the app fails, narrate the [25-second recorded rehearsal](empath-demo-backup.mp4) or use slide 6. Reach the synthetic comparison on slide 7 by 3:15.
 
-The slides use a plush reference from the team’s deck, a team photograph of the optical sensor, a production firmware render from the locally transcribed classroom clip, and captured browser states. The slide 5 frames came from the same 100 BPM replay while switching between the two simulated sound and movement presets. On slide 6, the median applies to browser propagation from Share to display. [Bench and timing evidence](EVIDENCE.md)
+Slide 3 labels the plush as a design reference. Slides 4 and 6 show firmware and browser captures. Slide 7 uses the same replay at 100 BPM under two simulated sound and movement presets. The median on slide 9 measures browser propagation from Share to display. [Bench and timing evidence](EVIDENCE.md)
 
 ### Ten-minute final
 
-Use the same seven slides. Spend 0:00–1:00 on the classroom scene, 1:00–3:00 on Listen including the same words in a second context, 3:00–5:00 on the live caregiver exchange, and 5:00–7:00 on the labeled pulse comparison below. At 7:00–8:30 show the sensor-free board and explain one-Mac deployment. Use 8:30–9:50 for the pilot and its outcome criteria. Close by 10:00 and take the five-minute Q&A.
+Use the same ten slides. Spend 0:00–1:00 on slides 1–3, 1:00–3:00 on Listen and the speech comparison, 3:00–5:00 on the caregiver exchange, and 5:00–7:00 on the labeled pulse comparison. At 7:00–8:30 show the sensor-free board and explain how it runs on one Mac. Use 8:30–9:50 for the pilot and its outcome criteria. Close on slide 10 by 10:00 and take the five-minute Q&A.
 
 ### Turtle speech and sensor comparison
 
-1. On the turtle, choose **Listen**. Record “The poster printed correctly. Yeah, that’s great.” In a second clip, record “The printer jammed. Yeah, that’s great.” Deliver the last line the same way in both clips. Compare the suggestions and use **Ask aloud** to check with the speaker.
-2. Keep **Synthetic replay** visible in the **Pulse** panel after the pulse rises. With **Noisy classroom** selected, introduce sound near the still turtle and show the private invitation. Then make the room quiet, switch the caregiver activity to **Playtime**, and gently move the turtle. Compare the decision at the same pulse with live sound and motion. [Live demo sequence](DEMO.md#live-turtle-with-pulse-replay)
+1. Use the [Listen rehearsal command](SUTD-HANDOFF.md#evidence) before the talk. Both generated deliveries produced the same transcript, “That’s great.” Show how the measured pace changes and how adding the transcribed prior setback changes the suggested question. Use **Ask aloud** in the live classroom exchange to put the question to the speaker.
+2. Keep the pulse row’s **Synthetic replay** label visible in **Check-in diagnostics**. With **Noisy classroom** selected, introduce sound near the still turtle and show the private invitation. Then make the room quiet, switch the caregiver activity to **Playtime**, and gently move the turtle. Compare the decision at the same pulse with live sound and motion. Use the labeled presets for a controlled version. [Live demo sequence](DEMO.md#live-turtle-with-pulse-replay)
 3. Use **Quick words → Too loud** on the turtle. Let it speak the selected phrase. For the caregiver handoff, choose **Share to Mac**, confirm, and have the caregiver offer a quieter place. The student can hear the reply and give feedback on the turtle. [Turtle assembly and test](../hardware/plush-turtle/README.md)
 
 ### 90-second booth version

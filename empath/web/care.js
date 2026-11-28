@@ -104,7 +104,7 @@ function choiceButton(key, need) {
 
 function observationText(kind) {
   return kind === "rehearsal" ? "The child shared a change in the synthetic rehearsal pulse." :
-    "The child shared that EMband noticed a pulse change.";
+    "The child chose to share a pulse change.";
 }
 
 function preferenceText(key) {
@@ -135,6 +135,12 @@ function restoreNavigationDraft() {
   }
 }
 
+function privateInteraction() {
+  const editing = selected === "other" && (document.activeElement === field("custom-message") ||
+    state?.message?.need !== "other" || state.message.text !== draftText());
+  return editing || clipPhase !== "idle" || Boolean(utterance);
+}
+
 function hasPulseObservation() {
   return state?.pulse_notice === "pulse" || state?.pulse_notice === "rehearsal";
 }
@@ -160,6 +166,7 @@ function stopSpeaking() {
 function speakDraft() {
   if (utterance) {
     stopSpeaking();
+    renderChild();
     return;
   }
   const voice = localVoice();
@@ -171,12 +178,12 @@ function speakDraft() {
   const done = () => {
     if (utterance !== spoken) return;
     utterance = undefined;
-    write("hear-draft", "Hear my draft");
+    renderChild();
   };
   spoken.addEventListener("end", done, { once: true });
   spoken.addEventListener("error", done, { once: true });
   utterance = spoken;
-  write("hear-draft", "Stop reading");
+  renderChild();
   synth.speak(spoken);
 }
 
@@ -249,20 +256,22 @@ async function useClip() {
 }
 
 function renderChild() {
-  const notice = state?.pulse_notice;
+  const notice = privateInteraction() ? null : state?.pulse_notice;
   const pulseCheckin = Boolean(notice);
-  const observationAvailable = hasPulseObservation();
+  const observationAvailable = Boolean(notice) && hasPulseObservation();
   const activePrompt = manualCheckin || pulseCheckin;
   field("checkin").hidden = !activePrompt;
   field("request-checkin").dataset.invited = String(activePrompt);
   field("request-checkin").setAttribute("aria-expanded", String(activePrompt));
   const soundCheckin = notice === "sound" ||
-    (notice === "rehearsal" && state.turtle_rehearsal?.action === "sound");
+    (Boolean(notice) && state.emsense?.offered && state.emsense.action === "sound");
   const prompt = soundCheckin ? "Would a quieter place help?" : "What would help?";
   write("checkin-text", prompt);
-  const reason = notice === "rehearsal" ? "The synthetic replay stayed above its baseline." :
-    notice === "pulse" ? "Your pulse stayed above your resting baseline." :
-    notice === "sound" && state.turtle_rehearsal?.sound_delta_db > 0 ? "The turtle picked up more room sound." : "";
+  const soundSource = state?.emsense?.inputs?.sound?.source;
+  const reason = soundCheckin && soundSource === "replay" ? "The synthetic replay shows a louder room." :
+    soundCheckin && soundSource === "live" ? "The turtle picked up more room sound." :
+    notice === "rehearsal" ? "The synthetic replay stayed above its baseline." :
+    notice === "pulse" ? "Your pulse stayed above your resting baseline." : "";
   field("checkin-reason").hidden = !reason;
   write("checkin-reason", reason);
   write("checkin-narration", activePrompt ? `Private check-in. ${prompt}` : "");
@@ -299,7 +308,7 @@ function renderChild() {
   write("selection", input || "Choose a message to start.");
   field("hear-draft").hidden = !input || !localVoice() || !window.SpeechSynthesisUtterance;
   field("hear-draft").disabled = clipPhase === "starting" || clipPhase === "recording";
-  write("hear-draft", unchanged ? "Hear my choice" : "Hear my draft");
+  write("hear-draft", utterance ? "Stop reading" : unchanged ? "Hear my choice" : "Hear my draft");
   field("clear-draft").hidden = !selected;
   field("clear-draft").disabled = busy;
   write("clear-draft", unchanged ? "Clear choice" : "Clear draft");
@@ -324,6 +333,7 @@ function renderChild() {
   renderListen();
   renderPulse();
   renderRehearsal();
+  renderDiagnostics();
 
   field("published").hidden = !current;
   write("shared-message", current?.text || "");
@@ -345,18 +355,18 @@ function renderBox() {
   const controls = field("care-box");
   controls.hidden = !pulseAvailable;
   if (controls.hidden) return;
-  const device = box ?? {};
+  const device = reachable && box ? box : {};
   const port = field("care-box-port");
   port.disabled = busy || !reachable || Boolean(device.connected || device.reconnecting);
   field("care-box-scan").disabled = port.disabled;
   field("care-box-connect").disabled = port.disabled || !port.value;
   field("care-box-disconnect").hidden = !device.attached;
   field("care-box-disconnect").disabled = busy || !reachable;
-  write("care-box-status", device.reconnecting ? "Reconnecting to the same turtle…" :
+  write("care-box-status", !reachable ? "Mac connection interrupted." : device.reconnecting ? "Reconnecting to the same turtle…" :
     device.error ? `${device.error} Close any other EMpath view using the BOX-3 and retry.` :
     device.ready ? "BOX-3 connected." :
     device.attached ? "Waiting for the BOX-3…" : "Plug in the BOX-3 and select its USB port.");
-  write("care-box-motion", Number.isInteger(device.motion_mg) ? `Live motion change ${device.motion_mg} mg` : "");
+  write("care-box-motion", Number.isInteger(device.motion_mg) ? `Last movement reading ${device.motion_mg} mg` : "");
   const environment = device.environment;
   write("care-box-climate", !device.ready || !device.hardware?.environment ? "" :
     Number.isFinite(environment?.temperature_c) ?
@@ -375,9 +385,20 @@ function renderBox() {
 
 function renderListen() {
   const settings = box?.listen_settings;
+  const draft = reachable && connection && box?.ready && box.draft?.listen ? box.draft : null;
+  field("listen-latest").hidden = !draft;
+  write("listen-feedback-source", {ai: "AI suggestion", fallback: "AI unavailable. Using a local suggestion.",
+    local: "Local suggestion"}[draft?.feedback_source] || "");
+  write("listen-tone", draft?.tone_label || "");
+  write("listen-feedback", draft?.feedback || "");
+  field("listen-clarification").hidden = !draft?.text;
+  write("listen-clarification", draft?.text || "");
+  field("listen-transcript-review").hidden = !draft?.source;
+  write("listen-transcript", draft?.source || "");
   const controls = field("listen-settings");
-  controls.hidden = !connection || !box?.ready || !settings;
+  controls.hidden = !reachable || !connection || !box?.ready || !settings;
   if (controls.hidden) {
+    field("listen-api-key").value = "";
     shownListenSettings = "";
     return;
   }
@@ -392,21 +413,12 @@ function renderListen() {
   }
   field("listen-settings-save").disabled = busy || !reachable;
   write("listen-settings-status", settings.enabled ? "AI suggestions on" : "Listen uses local feedback.");
-  const draft = box.draft?.listen ? box.draft : null;
-  field("listen-latest").hidden = !draft;
-  write("listen-feedback-source", {ai: "AI suggestion", fallback: "AI unavailable. Using a local suggestion.",
-    local: "Local suggestion"}[draft?.feedback_source] || "");
-  write("listen-tone", draft?.tone_label || "");
-  write("listen-feedback", draft?.feedback || "");
-  field("listen-clarification").hidden = !draft?.text;
-  write("listen-clarification", draft?.text || "");
-  field("listen-transcript-review").hidden = !draft?.source;
-  write("listen-transcript", draft?.source || "");
 }
 
 function renderPulse() {
   const panel = field("turtle-pulse");
   panel.hidden = !pulseAvailable;
+  field("sensor-control-settings").hidden = !pulseAvailable;
   if (panel.hidden) return;
 
   const enabled = state?.pulse_enabled === true;
@@ -425,6 +437,8 @@ function renderPulse() {
   const calibrate = field("turtle-pulse-baseline");
   const switching = ["connecting", "disconnecting"].includes(pulse?.state);
   const hasBaseline = streaming && Number.isFinite(pulse.baseline_bpm);
+  field("pulse-setup-link").hidden = !enabled || hasBaseline;
+  field("pulse-opt-in-hint").hidden = enabled;
   const connect = field("turtle-pulse-connect");
   connect.hidden = !enabled || streaming || Boolean(box?.attached);
   connect.disabled = busy || !reachable;
@@ -440,8 +454,8 @@ function renderPulse() {
     "The replay starts at a simulated resting pulse. Play a sustained rise to rehearse the private check-in." :
     "Hold your fingertip still while resting, then use the steady reading as your baseline.");
 
-  const sourceLabel = replay ? "Synthetic replay" : streaming ?
-    (pulse.box_integrated ? "Live G9 sensor" : "Live sensor") : "";
+  const sourceLabel = !streaming ? "" : replay ? "Synthetic replay" :
+    (pulse.box_integrated ? "Live G9 sensor" : "Live sensor");
   field("replay-pulse-source").hidden = !sourceLabel;
   write("replay-pulse-source", sourceLabel);
   field("turtle-pulse-reference").hidden = !hasBaseline;
@@ -478,25 +492,50 @@ function renderRehearsal() {
   field("rehearsal-calibrate").disabled = busy || !reachable || !liveAvailable;
   const demo = Number.isFinite(state?.demo_pulse_reference);
   field("rehearsal-presets").hidden = live || !demo;
-  select.disabled = busy || !state.pulse_enabled;
+  select.disabled = busy || !reachable;
   if (!busy) select.value = state.sense_scene;
-  const decision = state.turtle_rehearsal;
+  write("rehearsal-input-status", reachable && live ? "Live room sampling is enabled." : "");
+}
 
-  const liveStatus = {
-    muted: "BOX-3 microphone is muted.",
-    paused: "Room sampling pauses during a speech clip or speaker playback.",
-    unavailable: "Waiting for a usable BOX-3 microphone signal.",
-  }[decision?.status];
-  const detail = live ? (liveStatus || (!decision?.calibrated ? "Keep the room quiet while the sound baseline settles." :
-    decision.action === "waiting" ? "Waiting for a fresh sound and motion reading." :
-    `BOX-3 mic ${decision.sound_delta_db >= 0 ? "+" : ""}${decision.sound_delta_db} dB from quiet. Motion ${decision.motion_mg} mg.`)) :
-    decision ? `Simulated sound ${decision.sound}/100. Simulated movement ${decision.movement}/100.` : "";
-  write("rehearsal-input-status", detail);
-  const action = state.pulse_notice && decision ? "Private check-in offered." :
-    !decision ? "" : decision.action === "waiting" ? "Waiting for fresh sound and motion readings." :
-    decision.action === "none" && decision.pulse_raised ? "No automatic invitation during active play." :
-    live ? "Watching for a sustained change." : "Waiting for the replayed pulse rise.";
-  write("rehearsal-result", action);
+function inputDescription(kind, input) {
+  if (!input) return "Unavailable";
+  const source = {live: "Live", replay: "Synthetic replay", manual: "Manual", unavailable: "Unavailable"}[input.source] || "Unavailable";
+  const details = [source];
+  if (input.status && input.status !== input.source && input.status !== "unavailable") details.push(input.status.replaceAll("_", " "));
+  if (kind === "pulse") {
+    if (Number.isFinite(input.bpm)) details.push(`${input.bpm} BPM`);
+    if (Number.isFinite(input.baseline_bpm)) details.push(`baseline ${input.baseline_bpm} BPM`);
+  } else if (kind === "activity") {
+    const name = input.source === "replay" ?
+      {classroom: "Noisy classroom", play: "Active play", quiet: "Quiet activity"}[input.value] : options.contexts[input.value]?.label;
+    if (name && input.value !== "unknown") details.push(name);
+  } else {
+    if (Number.isFinite(input.score)) details.push(`${input.score}/100`);
+    if (Number.isFinite(input.delta_db)) details.push(`${input.delta_db > 0 ? "+" : ""}${input.delta_db} dB from quiet`);
+    if (Number.isFinite(input.baseline_dbfs)) details.push(`quiet baseline ${input.baseline_dbfs} dBFS`);
+    if (Number.isFinite(input.mg)) details.push(`${input.mg} mg`);
+  }
+  return details.join(" · ");
+}
+
+function renderDiagnostics() {
+  const panel = field("checkin-diagnostics");
+  panel.hidden = !pulseAvailable;
+  if (panel.hidden) return;
+  const result = reachable && connection ? state?.emsense : null;
+  write("diagnostic-model", result?.model || "");
+  const action = {sound: "offer quieter words", general: "offer a general check-in", none: "no check-in", waiting: "waiting for inputs"};
+  write("rehearsal-result", !result ? "Waiting for a current decision" :
+    result.offered ? "Private check-in offered" : "No automatic invitation");
+  write("diagnostic-reason", result?.reason || "");
+  const paused = Boolean(result?.offered && privateInteraction() && !manualCheckin);
+  field("diagnostic-local").hidden = !paused;
+  write("diagnostic-local", paused ? "The wearer is using a private draft. The automatic invitation is paused in this tab." : "");
+  for (const kind of ["pulse", "sound", "motion", "activity"]) {
+    write(`diagnostic-${kind}`, inputDescription(kind, result?.inputs?.[kind]));
+  }
+  const words = result?.quick_words?.join(" · ");
+  write("diagnostic-options", result ? `Decision: ${action[result.action] || result.action}.${words ? " Quick Words: " + words : ""}` : "");
 }
 
 function renderCaregiver() {
@@ -533,7 +572,7 @@ function renderCaregiver() {
   field("confirmed").hidden = !current;
   write("response-result", state?.response ? `You sent: ${responseText()}` : "");
   field("child-feedback").hidden = !state?.feedback;
-  write("child-feedback", state?.feedback ? `Child said: ${options.feedback[state.feedback]}.` : "");
+  write("child-feedback", state?.feedback ? `Feedback: ${options.feedback[state.feedback]}.` : "");
   if (!state?.active) {
     if (focusedInSession) field("connection-status").focus();
     return;
@@ -575,7 +614,7 @@ async function mutation(action, data = {}) {
   error();
   render();
   try {
-    if (child && !connection && ["start", "pulse", "box-ports", "box-connect"].includes(action)) {
+    if (child && !connection && ["start", "status", "pulse", "box-ports", "box-connect"].includes(action)) {
       connection = await api("start", {});
       reachable = true;
     }
@@ -674,9 +713,10 @@ async function refresh() {
 function initChild() {
   for (const [key, choice] of Object.entries(options.needs)) field("choices").append(choiceButton(key, choice));
   restoreNavigationDraft();
-  document.querySelector(".masthead").addEventListener("click", (event) => {
+  document.addEventListener("click", (event) => {
     const link = event.target.closest("a");
-    if (!link || link.pathname === location.pathname || event.defaultPrevented || event.button !== 0 ||
+    if (!link || link.origin !== location.origin || (link.target && link.target !== "_self") ||
+        link.pathname === location.pathname || event.defaultPrevented || event.button !== 0 ||
         event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !selected ||
         (state?.message?.need === selected && state.message.text === draftText())) return;
     try {
@@ -718,7 +758,7 @@ function initChild() {
     }
   });
   field("request-checkin").addEventListener("click", () => {
-    if (!state?.pulse_notice && !manualCheckin) {
+    if (!manualCheckin && (!state?.pulse_notice || privateInteraction())) {
       manualCheckin = true;
       renderChild();
     }
@@ -728,11 +768,14 @@ function initChild() {
     (board.querySelector('[aria-pressed="true"]') || board.firstElementChild).focus();
   });
   field("dismiss-checkin").addEventListener("click", () => {
+    const automatic = !privateInteraction() && Boolean(state?.pulse_notice);
     manualCheckin = false;
     renderChild();
     field("request-checkin").focus();
-    if (state?.pulse_notice) mutation("dismiss-pulse");
+    if (automatic) mutation("dismiss-pulse");
   });
+  field("custom-message").addEventListener("focus", renderChild);
+  field("custom-message").addEventListener("blur", renderChild);
   field("custom-message").addEventListener("input", () => {
     clearClip();
     stopSpeaking();
@@ -764,6 +807,16 @@ function initChild() {
   });
   synth?.addEventListener("voiceschanged", renderChild);
   field("start").addEventListener("click", () => mutation("start"));
+  const operator = field("operator-tools");
+  operator.addEventListener("toggle", () => {
+    if (operator.open && pulseAvailable && !connection) void mutation("status");
+  });
+  const openOperatorLink = () => {
+    if (["#operator", "#listen-settings", "#sensor-setup"].includes(location.hash)) operator.open = true;
+    if (location.hash === "#sensor-setup") field("sensor-control-settings").open = true;
+  };
+  window.addEventListener("hashchange", openOperatorLink);
+  openOperatorLink();
   field("rehearsal-scene").addEventListener("change", (event) => mutation("rehearsal-scene", { scene: event.target.value }));
   field("rehearsal-live").addEventListener("click", () => mutation("rehearsal-live", { enabled: !box?.room_enabled }));
   field("rehearsal-calibrate").addEventListener("click", () => mutation("rehearsal-live", { enabled: true, recalibrate: true }));
@@ -879,7 +932,9 @@ async function init() {
           micAvailable = pulseAvailable && !!navigator.mediaDevices?.getUserMedia &&
             !!window.AudioContext && !!window.AudioWorkletNode;
           field("bench-link").hidden = !pulseAvailable;
+          for (const link of document.querySelectorAll("[data-full]")) link.hidden = !pulseAvailable;
           renderChild();
+          if (field("operator-tools").open && pulseAvailable && !connection) void mutation("status");
           if (pulseAvailable && location.hash === "#turtle-pulse" && document.activeElement === document.body) {
             field("turtle-pulse-title").focus();
           }

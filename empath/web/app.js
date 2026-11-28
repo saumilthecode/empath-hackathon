@@ -19,6 +19,11 @@ let captureRevision = 0;
 function updateStatus() {
   listen.disabled = starting;
   listen.dataset.active = Boolean(recording);
+  const handlingAudio = String(Boolean(recording || starting || pending));
+  if (listen.dataset.handlingAudio !== handlingAudio) {
+    listen.dataset.handlingAudio = handlingAudio;
+    listen.dispatchEvent(new Event("listenactivitychange"));
+  }
   field("listen-label").textContent = recording ? "Stop listening" : "Start listening";
   microphone.disabled = Boolean(recording) || starting;
   field("clear").disabled = !captionCount() || Boolean(recording) || starting || pending > 0;
@@ -68,6 +73,7 @@ function renderCaption(cue, lastVoicedFrameAt) {
   if (turns.childElementCount > 80) turns.firstElementChild.remove();
   if (following) turns.scrollTop = turns.scrollHeight;
 
+  field("operator-analysis").hidden = !cue.features;
   if (!cue.features) {
     field("cue-content").hidden = true;
     field("cue-empty").textContent = "Cues are unavailable for this phrase.";
@@ -303,7 +309,6 @@ field("large-captions").addEventListener("click", (event) => {
   const pressed = event.currentTarget.getAttribute("aria-pressed") !== "true";
   event.currentTarget.setAttribute("aria-pressed", String(pressed));
   document.body.classList.toggle("large-captions", pressed);
-  field("show-cues").disabled = pressed;
   turns.scrollTop = turns.scrollHeight;
 });
 field("clear").addEventListener("click", () => {
@@ -313,7 +318,8 @@ field("clear").addEventListener("click", () => {
   turns.replaceChildren();
   field("empty").hidden = false;
   field("cue-empty").hidden = false;
-  field("cue-empty").textContent = "Cues will appear with the first caption.";
+  field("cue-empty").textContent = "A suggestion may appear when the words are unclear.";
+  field("operator-analysis").hidden = true;
   field("cue-content").hidden = true;
   updateStatus();
 });

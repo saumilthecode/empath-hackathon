@@ -327,6 +327,27 @@ int main(int argc, char** argv) {
   tap(Action::Home);
   ready["capture_revision"] = captureRevision;
 
+  JsonDocument busyPrompt = ready;
+  busyPrompt["checkin_id"] = "during-private-work";
+  busyPrompt["checkin_text"] = "The room got louder.";
+  busyPrompt["draft_id"] = "private-message";
+  busyPrompt["draft"] = "Can I have a moment?";
+  deliver(busyPrompt);
+  assert(view == View::Home && draft == "Can I have a moment?");
+  busyPrompt.remove("draft");
+  busyPrompt.remove("draft_id");
+  receiving = true;
+  deliver(busyPrompt);
+  assert(view == View::Home);
+  deliver(ready);
+  receiving = false;
+  tap(Action::RecordThem);
+  deliver(busyPrompt);
+  assert(view == View::Recording);
+  deliver(ready);
+  tap(Action::CancelClip);
+  assert(view == View::Home);
+
   ready["checkin_id"] = "sound-invitation";
   ready["checkin_text"] = "The room got louder.";
   deliver(ready);
@@ -388,6 +409,22 @@ int main(int argc, char** argv) {
   tap(Action::FixedWords);
   assert(!fixedWords && view == View::QuickWords);
   assert(actionAt(50, 73) == Action::Headphones && actionAt(200, 73) == Action::Water);
+
+  // At the configured ±2 g range, a 16,384-count difference is 1 g.
+  motionAddress = 0x68;
+  const auto sampleMotion = [](int16_t x) {
+    Wire.motionX = x;
+    delay(20);
+    reportMotion();
+  };
+  for (int i = 0; i < 50; ++i) sampleMotion(i % 2 ? 16384 : 0);
+  assert(latestEvent("motion")["activity_mg"] == 1000);
+  for (int i = 0; i < 25; ++i) sampleMotion(i % 2 ? 16384 : 0);
+  sampleMotion(INT16_MIN);
+  for (int i = 0; i < 49; ++i) sampleMotion(0);
+  assert(latestEvent("motion")["activity_mg"] == 1000);
+  sampleMotion(0);
+  assert(latestEvent("motion")["activity_mg"] == 0);
 
   disconnect();
   tick();

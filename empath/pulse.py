@@ -15,6 +15,7 @@ BOX_REPLY = re.compile(rb"LCD [A-Za-z0-9]+ frames=\d+")
 EMBAND_REPLY = b"EMPATH EMBAND 1"
 MAX_RECORD_BYTES = 64
 BOX_PULSE_SOURCE = "BOX-3 GPIO9"
+BOX_SIGNAL_TIMEOUT = 0.75
 
 
 def available_ports():
@@ -66,6 +67,7 @@ class PulseReader:
                 "quality": self.quality, "baseline_bpm": self.baseline_bpm, "support_reason": self.support_reason,
                 "box_available": self.box_port is not None,
                 "box_integrated": self.source == BOX_PULSE_SOURCE,
+                "stale": self.source == BOX_PULSE_SOURCE and self.last_poll - self.box_last_input > BOX_SIGNAL_TIMEOUT,
             }
 
     def start(self, port_path):
@@ -113,6 +115,7 @@ class PulseReader:
         """Receive one timestamped batch on the turtle's shared USB link."""
         now = time.monotonic()
         with self.lock:
+            self._expire_box_signal_locked(now)
             if self.box_stream is not stream:
                 if self.source == BOX_PULSE_SOURCE:
                     self._clear_source_locked()
@@ -152,7 +155,7 @@ class PulseReader:
     def set_baseline(self):
         with self.lock:
             self._expire_box_signal_locked(time.monotonic())
-            if self.state != "streaming" or self.pulse_bpm is None:
+            if self.state != "streaming" or self.quality != "stable" or self.pulse_bpm is None:
                 return False
             self.baseline_bpm = self.resting_reference_bpm or self.pulse_bpm
             self.above_baseline_since = None
@@ -175,7 +178,7 @@ class PulseReader:
             self._clear_signal_locked()
 
     def _expire_box_signal_locked(self, now):
-        if self.source == BOX_PULSE_SOURCE and self.samples and now - self.box_last_input > 0.75:
+        if self.source == BOX_PULSE_SOURCE and self.samples and now - self.box_last_input > BOX_SIGNAL_TIMEOUT:
             self._clear_signal_locked(keep_baseline=True)
 
     def _clear_signal_locked(self, *, keep_baseline=False):
@@ -309,6 +312,7 @@ class PulseReader:
             # A reset can invalidate the window while the estimator runs outside this lock.
             if generation is not None and generation != self.estimate_generation:
                 return
+            bpm = bpm if quality == "stable" else None
             self.pulse_bpm = bpm
             self.quality = quality
             rise = max(12, self.baseline_bpm * 0.15) if self.baseline_bpm else None

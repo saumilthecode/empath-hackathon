@@ -4,6 +4,7 @@
 
 class TestWire {
  public:
+  int16_t motionX = 0;
   void setBufferSize(size_t) {}
   void begin(int, int, int) {}
   void setClock(uint32_t) {}
@@ -22,7 +23,10 @@ class TestWire {
   }
   size_t requestFrom(uint8_t peripheral, size_t responseSize) {
     received.assign(responseSize, 0);
-    if (peripheral == 0x5D && requestedRegister == 0x814E && responseSize == 1) {
+    if (peripheral == 0x68 && sent.size() == 1 && sent[0] == 0x0B && responseSize == 6) {
+      received[0] = uint16_t(motionX) >> 8;
+      received[1] = uint8_t(motionX);
+    } else if (peripheral == 0x5D && requestedRegister == 0x814E && responseSize == 1) {
       if (host::touch.pending) received[0] = host::touch.pressed ? 0x81 : 0x80;
     } else if (peripheral == 0x5D && requestedRegister == 0x814F && responseSize == 8) {
       coordinates(1, host::touch.x, host::touch.y);

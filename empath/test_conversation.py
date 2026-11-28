@@ -8,7 +8,7 @@ class ConversationTests(unittest.TestCase):
         result = assist("clarify", "Let’s wrap up soon.")
         self.assertEqual(result["source"], "Let’s wrap up soon.")
         self.assertIn("means finish", result["explanation"])
-        self.assertEqual(result["draft"], "Should I stop now, or is there time to finish this part?")
+        self.assertEqual(result["draft"], "Should I stop now or finish this part?")
 
     def test_clarify_covers_different_sources_of_uncertainty(self):
         cases = [

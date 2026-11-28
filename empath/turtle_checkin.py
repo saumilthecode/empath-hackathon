@@ -50,9 +50,18 @@ def predict_profile(*, raised, movement, sound, playing, noisy=False):
 
 def rehearsal_checkin(scene, *, raised):
     observation = SCENES[scene]
-    profile = predict_profile(raised=raised, **observation)
-    action = profile if profile in ("sound", "general") else "none"
-    return {**observation, "action": action, "pulse_raised": raised, "source": "Synthetic replay"}
+    return {**model_decision(raised=raised, **observation), "source": "Synthetic replay", "scene": scene}
+
+
+def model_decision(*, raised, movement, sound, playing, noisy):
+    profile = None
+    action = "waiting"
+    if movement is not None and sound is not None:
+        profile = predict_profile(raised=raised, movement=movement, sound=sound, playing=playing, noisy=noisy)
+        action = profile if profile in ("sound", "general") else "none"
+    return {"movement": movement, "sound": sound, "playing": bool(playing), "noisy": bool(noisy),
+            "action": action, "profile": profile, "pulse_raised": raised,
+            "quick_words": QUICK_WORDS.get(profile, DEFAULT_QUICK_WORDS)}
 
 
 class RoomSound:
@@ -78,21 +87,18 @@ class RoomSound:
     def snapshot(self):
         current = median(self.recent) if self.recent else None
         if current is None or self.baseline is None:
-            return {"sound": None, "sound_delta_db": None, "calibrated": self.baseline is not None}
+            return {"sound": None, "sound_delta_db": None, "calibrated": self.baseline is not None,
+                    "baseline_dbfs": self.baseline}
         increase = round(current - self.baseline, 1)
         return {"sound": max(0, min(100, round(increase * SOUND_POINTS_PER_DB))),
-                "sound_delta_db": increase, "calibrated": True}
+                "sound_delta_db": increase, "calibrated": True, "baseline_dbfs": self.baseline}
 
 
 def live_checkin(*, raised, motion_mg, room, playing, noisy=False):
     movement = min(100, motion_mg * MOTION_POINTS_PER_MG) if motion_mg is not None else None
-    sound = room["sound"]
-    profile = predict_profile(raised=raised, movement=movement, sound=sound, playing=playing, noisy=noisy)
-    action = profile if profile in ("sound", "general") else "none"
-    if movement is None or sound is None:
-        action = "waiting"
-    return {**room, "movement": movement, "motion_mg": motion_mg, "action": action,
-            "pulse_raised": raised, "quick_words": QUICK_WORDS.get(profile, DEFAULT_QUICK_WORDS)}
+    sound = room["sound"] if room.get("calibrated") and room.get("status") == "live" else None
+    return {**room, **model_decision(raised=raised, movement=movement, sound=sound, playing=playing, noisy=noisy),
+            "motion_mg": motion_mg}
 
 
 class PrivateCheckIn:
@@ -109,13 +115,12 @@ class PrivateCheckIn:
         now = monotonic() if now is None else now
         if action != self.candidate:
             self.candidate, self.since = action, now
+            self.current = None
         if action == "waiting":
-            if self.current and now - self.since >= 6:
-                self.dismiss(now)
+            self.current = None
             return self.current
         if action == "none":
             if now - self.since >= 3:
-                self.current = None
                 self.dismissed = False
         elif not self.dismissed and now >= self.cooldown_until and now - self.since >= 1.2:
             self.current = action

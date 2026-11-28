@@ -183,6 +183,24 @@ class CareBoxTest(unittest.TestCase):
 
 
 class TurtlePolicyTest(unittest.TestCase):
+    def test_waiting_for_fresh_inputs_clears_prompt_and_restarts_dwell(self):
+        gate = PrivateCheckIn()
+        self.assertIsNone(gate.observe("sound", 1))
+        self.assertEqual(gate.observe("sound", 2.3), "sound")
+        self.assertIsNone(gate.observe("waiting", 2.4))
+        self.assertIsNone(gate.observe("sound", 10))
+        self.assertIsNone(gate.observe("sound", 11))
+        self.assertEqual(gate.observe("sound", 11.3), "sound")
+
+    def test_missing_stale_and_uncalibrated_inputs_do_not_rank_from_old_values(self):
+        for status, calibrated, motion in (("paused", True, 2), ("muted", True, 2),
+                                            ("stale", True, 2), ("live", False, 2), ("live", True, None)):
+            with self.subTest(status=status, calibrated=calibrated, motion=motion):
+                room = {"status": status, "calibrated": calibrated, "sound": 100}
+                decision = live_checkin(raised=True, motion_mg=motion, room=room, playing=False)
+                self.assertEqual((decision["action"], decision["profile"], decision["quick_words"]),
+                                 ("waiting", None, DEFAULT_QUICK_WORDS))
+
     def test_context_changes_priority_and_play_does_not_raise_an_invitation(self):
         quiet = {"status": "live", "calibrated": True, "sound": 6, "sound_delta_db": 0.5}
         ordinary = live_checkin(raised=False, motion_mg=2, room=quiet, playing=False)

@@ -22,15 +22,15 @@
     <p id="incoming-message" class="sr-only" role="status"></p>
     <div id="caregiver-session" class="care-layout" hidden>
       <section class="care-panel care-projection" aria-labelledby="confirmed-title">
-        <h2 id="confirmed-title" tabindex="-1">Message from the child</h2>
-        <p id="waiting" class="care-waiting">Waiting for the child to share a message.</p>
+        <h2 id="confirmed-title" tabindex="-1">Shared message</h2>
+        <p id="waiting" class="care-waiting">Waiting for a shared message.</p>
         <div id="confirmed" hidden>
           <div class="care-confirmed-copy">
             <p id="message" class="care-need" dir="auto"></p>
             <p id="shared-preference" class="care-hint" hidden></p>
           </div>
           <div class="care-respond">
-            <h3>Reply to the child</h3>
+            <h3>Your reply</h3>
             <div class="care-buttons" id="response-options"></div>
             <details class="care-custom-response" id="reply-custom">
               <summary>Reply in my own words</summary>
@@ -45,7 +45,7 @@
       </section>
       <div class="care-side">
         <section class="care-panel" aria-labelledby="activity-title">
-          <h2 id="activity-title">Activity</h2>
+          <h2 id="activity-title">Share an activity</h2>
           <label for="context">What is happening now?</label>
           <select id="context"></select>
           <div id="notice-entry" hidden>

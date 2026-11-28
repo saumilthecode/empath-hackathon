@@ -219,12 +219,14 @@ class BoxBridge:
                     environment.pop("sound_bias_adc", None)
                     environment.pop("sound_threshold_edges", None)
             room = None
+            motion = connection.motion if attached else None
+            motion_fresh = motion is not None and now - motion[0] < 2
             if attached and connection.monitor_room:
                 room = connection.room_sound.snapshot()
                 if connection.room_status and now - connection.room_status[0] < 2:
                     room["status"] = connection.room_status[1]
                 else:
-                    room.update(sound=None, sound_delta_db=None, status="waiting")
+                    room.update(sound=None, sound_delta_db=None, status="stale" if connection.room_status else "waiting")
             return {
                 "connected": attached and connection.device is not None,
                 "ready": attached and connection.ready.is_set(),
@@ -234,8 +236,8 @@ class BoxBridge:
                 "connection_generation": connection.generation if attached else None,
                 "hardware": dict(connection.hardware) if attached else {},
                 "diagnostic": {stage: dict(counts) for stage, counts in connection.diagnostic.items()} if attached else {},
-                "motion_mg": connection.motion[1] if attached and connection.motion and
-                now - connection.motion[0] < 2 else None,
+                "motion_mg": motion[1] if motion_fresh else None,
+                "motion_status": "fresh" if motion_fresh else "stale" if motion is not None else "waiting",
                 "environment": environment,
                 "room": room,
             }

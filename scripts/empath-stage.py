@@ -102,7 +102,7 @@ def check_app(port, mode):
         except (OSError, HTTPException, ValueError) as error:
             route_failures.append(Check(route, str(error), "FAIL"))
     if not route_failures:
-        pages = "Child, caregiver, pilot and conversation" if communication_only else "Captions, child, caregiver, pilot and conversation"
+        pages = "Quick Words, caregiver, pilot and conversation" if communication_only else "Listen, Quick Words, caregiver, pilot and conversation"
         results.append(Check("Demo pages", f"{pages} pages serve their local scripts and choices."))
     return results + route_failures
 
@@ -269,7 +269,7 @@ def main():
     else:
         print("\nAutomated checks passed. The operator checks still need a rehearsal.")
     if not args.files_only:
-        print(f"Start the child view at http://{HOST}:{port}/communicate and open the caregiver view from there.")
+        print(f"Start Quick Words at http://{HOST}:{port}/communicate and open the caregiver view from there.")
     print("Operator checks: Play the backup, project only the caregiver window, and time the spoken pitch.")
     if not args.files_only and args.mode == "wired":
         print("Confirm the correct board, steady waveform and sensor contact in the live app.")

@@ -2,56 +2,64 @@
 
 **Understanding the unspoken**
 
-EMpath helps autistic children whose access to speech varies communicate what they need, and helps caregivers check what would help. **EMexpress** lets the child choose a symbol, type, or review words captured from a short recording. **EMsense** brings together what the caregiver noticed, what is happening, and what the child chose to share. **EMband** can offer the child a private check-in after a sustained change from their pulse baseline. The child decides what to share and can tell the caregiver whether the response helped. [Project brief](EMPATH-BRIEF.md)
+EMpath is a conversation aid for autistic people whose access to speech or preference for it can change. The hackathon demo follows one student and teacher through both directions of a classroom conversation. [Project brief](EMPATH-BRIEF.md)
+
+| Capability | What the wearer can do |
+| --- | --- |
+| **EMpath / Listen** | Record a short exchange by choice, check the original words and delivery, and review one neutral question if something is unclear. Ask the question aloud when ready. |
+| **EMsense / Quick Words** | Select a phrase to speak or request a private check-in. Room sound, turtle movement, shared activity and optional pulse can suggest useful phrases. If the wearer chooses to share, a caregiver can respond and the wearer can say whether it helped. |
 
 ## Is heart rate included?
 
-**Yes.** The turtle’s **PulseSensor.com analog PulseSensor** connects to **G9 on the BOX‑3 Bread dock**. The same USB cable carries the pulse waveform, live movement, room sound levels and communication events to the Mac. On **Quick Words**, turn on **Pulse** to see contact guidance, the waveform and a steady pulse estimate. After you set a resting baseline, a sustained rise can offer a private check-in with a shortcut to the message tiles. **Check in** also works on demand. [BOX‑3 wiring](firmware/box3_conversation/README.md) · [Pulse test evidence](hackathon/EVIDENCE.md)
+**Yes.** A PulseSensor.com analog PulseSensor connects to **G9 on the BOX‑3 Bread dock**. One USB cable carries pulse samples, live movement, relative room sound and communication events to the Mac. With the wearer’s permission, the demo operator can turn on pulse check-ins, see signal quality and set a resting baseline once contact is steady. EMsense can use a sustained change as one input for a private invitation. **Check in** also works on demand. [BOX‑3 wiring](firmware/box3_conversation/README.md) · [Pulse test evidence](hackathon/EVIDENCE.md)
 
-The wearer can enable private pulse check-ins and choose whether to share that a change was noticed. The automatic baseline-triggered invitation was rehearsed with the labeled synthetic waveform. The live sensor uses light, steady fingertip contact. The DevKit and Bluetooth firmware are available as separate bench setups. [DevKit wiring](firmware/emband/README.md) · [Bluetooth firmware](firmware/emband_ble/README.md)
+The wearer can keep the check-in private and choose whether to share that a change was noticed. Earlier bench testing reached a steady live reading with light fingertip contact. The timed stage comparison uses the labeled synthetic replay. Fresh contact in the mounted build is part of venue acceptance. [Bench and rehearsal evidence](hackathon/EVIDENCE.md)
 
 ## What works now
 
 | Area | Demo capability |
 | --- | --- |
-| EMexpress choice board | Choose a symbol, type, or make a private editable draft from an intentional recording on the Mac. Choose whether to share a communication preference with the message. |
-| EMsense caregiver view | Share the current activity, record an observable cue in the caregiver view, and see a suggested way to check in. The child’s confirmed words appear when they share. Send an accommodation and see whether it helped. |
-| Two-way conversation | Either person can type, choose symbols, or record a short clip on the Mac. They can edit a private draft before sharing. A clarification can carry the exact original when shared. **I got it** acknowledges a specific message. Drafts survive mode changes and short interruptions. |
-| Partner view | Two browser windows on one Mac can run the whole demo. An expiring QR link can also open a partner browser on trusted Wi-Fi. The QR flow was tested in two browser contexts through the Mac’s Wi-Fi address. |
+| Listen review | With the BOX-3, review the original transcript, a suggested question and measured delivery. The local suggestion is available offline. The Mac Listen page also supports captions and a text-only comparison in the operator tools. |
+| Quick Words board | Choose a symbol, type, or make a private editable draft from an intentional recording. The full board has a fixed order. Choose whether to share a communication preference with a message. |
+| Caregiver view | Share an activity with the wearer, see their confirmed request after **Share**, offer an accommodation and hear whether it helped. Two browser windows on the same Mac support the demo. |
 | ESP32‑S3‑BOX‑3 | The touchscreen offers quick words, private review, sharing, and optional read-aloud. Short recordings are processed on the Mac. Touch, sharing, playback, and one short microphone capture passed physical bench checks. [BOX‑3 setup](firmware/box3_conversation/README.md) |
 | USB joystick | The spare ESP32‑S3 DevKit acts as a keyboard. Moving the stick changes focus, and pressing the centered stick selects. The tested wiring uses GPIO2 for Y. [Joystick wiring and firmware](firmware/joystick_navigation/README.md) |
 
-The IKEA BLÅVINGAD turtle carries the BOX‑3 in its original case, with the touchscreen exposed and the built-in mic and speaker clear. The joystick remains a separate optional input. Assembly and fit are pending. [Plush turtle build plan](hardware/plush-turtle/README.md)
-
-Prior two-way checks cover the paired exchange, QR flow, and retry after a dropped Share response. [Feasibility evidence](hackathon/FEASIBILITY.md)
+The IKEA BLÅVINGAD turtle is the planned mount for the BOX‑3 in its original case. The touchscreen, mic, speaker and data cable need to stay clear. The joystick remains a separate optional input. [Plush turtle build plan](hardware/plush-turtle/README.md)
 
 ## Run the demo
 
-On the demo Mac, open [EMpath rehearsal](http://127.0.0.1:8784/). The top bar links **Captions**, **Quick Words** and **Conversation**. In **Quick Words**, choose **Set up caregiver view** when demonstrating the two-person handoff. The wearer can also speak a choice directly through the turtle. [Caregiver demo runbook](hackathon/DEMO.md)
+From the repository on the demo Mac, start the mode needed for the rehearsal.
 
-Expand **Connect the turtle’s BOX-3**, scan for USB ports and connect the board. On the turtle, tap **Listen**, then **Done** after the other person speaks. Swipe through the transcript, delivery notes and clarification question. Tap **Ask aloud** to speak the question. Tap any tile in **Quick words** to speak the chosen phrase. **All words** lists every option in a fixed order. **Share to Mac** opens a separate confirmation.
+| Mode | Startup | Open |
+| --- | --- | --- |
+| BOX‑3 or browser demo | `make empath` | [Listen on port 8765](http://127.0.0.1:8765/) · [Quick Words on port 8765](http://127.0.0.1:8765/communicate) |
+| Labeled sensor replay | `make empath-rehearsal` | [Quick Words on port 8766](http://127.0.0.1:8766/communicate) |
+| Sensor-free fallback | `python3 empath/server.py --communication-only --port 8767` | [Quick Words on port 8767](http://127.0.0.1:8767/communicate) |
 
-The BOX‑3 establishes its room-sound baseline after pairing. Keep it still and the room quiet for a few seconds. A sustained cue can open the green word board with one short border highlight. **Not now** dismisses it on the turtle. In the rehearsal app, enable Pulse and choose **Use pulse replay** to demonstrate the labeled 70 BPM reference. [Live demo sequence](hackathon/DEMO.md#live-turtle-with-pulse-replay)
+Open [Operator tools](http://127.0.0.1:8765/communicate#operator), expand **Connect the turtle’s BOX-3**, choose **Find USB ports**, and connect the BOX‑3. On the turtle, tap **Listen**, then **Done** after the other person speaks. Review the question first, then swipe for the transcript and delivery notes. **Ask aloud** plays the question. In **Quick Words**, tap a phrase to speak it. **All Words** lists every option in a fixed order. **Share to Mac** opens a separate confirmation.
 
-For a fresh start with live USB, run `make empath` and open **Quick Words**. Pair the turtle, choose **Enable pulse check-ins**, then **Set resting baseline** once the reading is steady. Tap **Pulse** on the turtle for its status. The active wearer session keeps its raw readings private. `make empath-rehearsal` enables synthetic replay. `make empath-communication` starts the text-and-symbol fallback. [Quick Words on port 8765](http://127.0.0.1:8765/communicate)
+Choose **Set up caregiver view** on Quick Words and open that view in a separate window for the handoff. The wearer can use Quick Words on their own. **Check-in diagnostics** in Operator tools shows the actual model decision, sensor sources and quality, and the resulting phrase suggestions. [Live demo sequence](hackathon/DEMO.md)
+
+The [SUTD handoff](hackathon/SUTD-HANDOFF.md) lists the verified software checks, venue acceptance steps and rollback reference.
 
 ### Listen feedback API
 
-1. Pair the turtle and expand **Listen feedback** on the Mac. The default is `https://api.openai.com/v1/responses` with `gpt-6.2-sol` at medium reasoning. The panel also accepts a compatible Chat Completions endpoint. [Responses API reference](https://developers.openai.com/api/reference/resources/responses/methods/create) · [GPT-6.2 settings](https://developers.openai.com/api/docs/guides/latest-model)
+1. Pair the turtle and expand **Listen provider settings** under Operator tools. The default is `https://api.openai.com/v1/responses` with `gpt-6.2-sol` at medium reasoning. The panel also accepts a compatible Chat Completions endpoint. [Responses API reference](https://developers.openai.com/api/reference/resources/responses/methods/create) · [GPT-6.2 settings](https://developers.openai.com/api/docs/guides/latest-model)
 2. Enter a key in **Provider API key**, enable **Use AI suggestions for Listen**, and save. The OpenAI setup also reads `OPENAI_API_KEY` or the `api` entry in the project’s ignored `.env`. A loaded key can be left blank in the form. To start with suggestions enabled, run `EMPATH_LLM_ENABLED=1 make empath-rehearsal`. `EMPATH_LLM_ENDPOINT`, `EMPATH_LLM_MODEL`, and `EMPATH_LLM_API_KEY` can override launch settings. [OpenAI API keys](https://platform.openai.com/api-keys)
 3. Save a style under **My communication preference**. The AI uses that style, the current transcript, up to four recent Listen turns, the latest caregiver reply and shared activity when present, and the measured acoustic features. The provider receives no PCM or pulse data. Provider errors, timeouts and rejected responses use a local suggestion.
 
 Listen measures F0 mean, spread and slope, RMS, speaking rate, pauses, 13 MFCC summaries, spectral flux, and local jitter and shimmer from usable voiced sections. Praat-based jitter and shimmer measurements are optional in the offline recovery runtime. [Praat jitter](https://praat.org/manual/Voice_2__Jitter.html) · [Praat shimmer](https://praat.org/manual/Voice_3__Shimmer.html)
 
-The turtle shows a tentative tone and puts the clarification question first. The tone label, AI suggestion and question together fit within 30 words. Swipe to read the original transcript and delivery notes. A **Possible sarcasm** result requires two distinct quoted cues that the host can find in the current words or context.
+The turtle puts the clarification question first. Swipe for the transcript, delivery notes and any tentative tone suggestion. The review labels whether it used AI, a local suggestion or a fallback. The tone label, AI suggestion and question together fit within 30 words. Treat a possible reading as something to check with the speaker.
 
-For the optional BOX‑3 exchange, open [Conversation](http://127.0.0.1:8774/conversation). To start it from scratch, use `make empath-conversation` and open [Conversation on port 8770](http://127.0.0.1:8770/conversation). Choose **Start a conversation**, expand **Use an ESP32-S3-BOX-3**, and select the verified USB port. Keep the Mac server running for touchscreen conversation, transcription, and playback. [BOX‑3 setup](firmware/box3_conversation/README.md) · [Two-way runbook and QR setup](hackathon/CONVERSATION.md)
+The [Conversation prototype runbook](hackathon/CONVERSATION.md) documents the earlier typed, symbol and QR partner exchange.
 
 ## What’s left
 
 **Before presenting**
 
-- Rehearse the classroom scene on the projector with the final cables and BOX‑3. Check touch and speaker output after pairing it to EMexpress.
+- Rehearse the classroom scene on the projector with the final cables and BOX‑3. Check touch, the microphone and the speaker in Listen and Quick Words.
 - Fit the BOX‑3 in the turtle and verify thumb reach, audibility and cable strain during a full rehearsal.
 - Test one actual phone on the venue Wi-Fi if using QR. Keep two browser windows ready for the same-Mac fallback.
 
@@ -63,7 +71,7 @@ For the optional BOX‑3 exchange, open [Conversation](http://127.0.0.1:8774/con
 
 ## Presentation materials
 
-[Caregiver pitch deck](hackathon/empath-pitch-offline.pdf) · [Stage script](hackathon/PITCH.md) · [Submission draft](hackathon/SUBMISSION.md) · [Paper choice board](hackathon/emexpress-paper-board.pdf)
+[Ten-slide Canva pitch](https://www.canva.com/design/DAHcP7-6Eh0/QobrozbIk01wpfgwBtuPrg/edit) · [Offline pitch PDF](hackathon/empath-pitch-offline.pdf) · [Stage script](hackathon/PITCH.md) · [Submission draft](hackathon/SUBMISSION.md) · [Paper choice board](hackathon/emexpress-paper-board.pdf)
 
 [Two-way pitch deck](output/pdf/EMpath-two-way-pitch.pdf) · [Two-way poster](output/pdf/EMpath-two-way-poster.pdf) · [Two-way stage cues](hackathon/TWO-WAY-DEMO-CUES.md)
 
@@ -92,7 +100,7 @@ The default is the tested American English voice. Open **Voice settings** to cho
 <details>
 <summary>Earlier caption and caregiver prototype</summary>
 
-The caregiver flow starts from [EMexpress on port 8765](http://127.0.0.1:8765/communicate). Choose **Set up caregiver view** and **Open caregiver view**. The caregiver shares the current activity. The child chooses a message, reviews the private draft and shares it explicitly. The caregiver can offer a matching accommodation, and the child can indicate whether it helped. [Stage preflight](hackathon/STAGE-CHECK.md) · [Readiness checklist](hackathon/READINESS.md) · [Offline recovery](hackathon/OFFLINE-RUNTIME.md)
+Earlier briefs use **EMexpress** for the browser phrase board and **EMband** for the standalone DevKit pulse reader. The maintained stage board is [Quick Words on port 8765](http://127.0.0.1:8765/communicate). [Stage preflight](hackathon/STAGE-CHECK.md) · [Readiness checklist](hackathon/READINESS.md) · [Offline recovery](hackathon/OFFLINE-RUNTIME.md)
 
 Start the local caption app with `make empath` and open [EMpath on this Mac](http://127.0.0.1:8765). Select a microphone, choose **Start listening**, and wait for **Listening**. Captions appear after a short pause in speech. Open **Text-only comparison** on the latest cue to see what the same transcript and conversation history suggest without the audio. The microphone stream and inference stay on this Mac.
 
@@ -138,7 +146,7 @@ Run `make empath-rehearsal` for a separate, labeled synthetic pulse session on p
 
 On the Mac, use `make empath-verify` with Chrome, FFmpeg, and uv installed. It runs scripted speech through the microphone and a synthetic waveform through the pulse reader before exercising a private draft and both replies. Set `USB=/dev/cu.usbmodem…` to verify the same flow with a physical USB device and manual pause. If your EMpath dependencies are in a virtual environment, set `EMPATH_PYTHON=/path/to/venv/bin/python`. Logs and a companion screenshot are saved under `.build/empath-verify`.
 
-Run `make empath-verify-care MANUAL=1` for the sensor-free caregiver test, `make empath-verify-care USB=/dev/cu.usbmodem…` for live USB, or `make empath-verify-care` for the labeled synthetic automatic invitation. For a standard-library launch of the caregiver view, use `python3 empath/server.py --communication-only --port 8767` and open [EMexpress on port 8767](http://127.0.0.1:8767/communicate).
+Run `make empath-verify-care MANUAL=1` for the sensor-free caregiver test, `make empath-verify-care USB=/dev/cu.usbmodem…` for live USB, or `make empath-verify-care` for the labeled synthetic invitation. For a standard-library launch, use `python3 empath/server.py --communication-only --port 8767` and open [Quick Words on port 8767](http://127.0.0.1:8767/communicate).
 
 </details>
 

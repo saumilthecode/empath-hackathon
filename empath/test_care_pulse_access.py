@@ -113,3 +113,92 @@ class CarePulseAccessTest(unittest.TestCase):
         packet = self.box.bridge.send_state.call_args.args[0]
         self.assertEqual((packet["state"], packet["source"], packet["bpm"], packet["baseline_bpm"]),
                          ("pulse_status", "", 0, 0))
+
+    def test_same_replay_pulse_uses_actual_model_and_owner_scoped_gate(self):
+        room = self.request("/api/care/start", {})[1]
+        owner = room["owner"]
+        self.care(owner, "pulse", enabled=True)
+        self.seed_replay()
+        with self.pulse.lock:
+            self.pulse.pulse_bpm = 100
+        clock = 50
+        with patch("express.time.monotonic", side_effect=lambda: clock):
+            state = self.care(owner, "rehearsal-scene", scene="classroom")[1]
+            self.assertFalse(state["emsense"]["offered"])
+            clock += 1.3
+            state = self.care(owner, "status")[1]["emsense"]
+            self.assertTrue(state["offered"])
+            self.assertEqual((state["action"], state["profile"]), ("sound", "sound"))
+            self.assertEqual(state["inputs"]["pulse"], {"source": "replay", "status": "stable",
+                                                       "bpm": 100, "baseline_bpm": 70})
+            self.assertEqual(state["inputs"]["motion"]["score"], 18)
+            self.assertEqual(state["inputs"]["sound"]["source"], "replay")
+            self.assertIn("It's too loud for me.", state["quick_words"])
+            play = self.care(owner, "rehearsal-scene", scene="play")[1]["emsense"]
+            self.assertEqual(play["inputs"]["pulse"], state["inputs"]["pulse"])
+            self.assertEqual((play["action"], play["profile"], play["offered"]), ("none", "play", False))
+            self.assertIn("active play", play["reason"])
+            self.assertEqual(play["inputs"]["motion"]["score"], 88)
+            self.care(owner, "rehearsal-scene", scene="classroom")
+            clock += 1.3
+            self.assertTrue(self.care(owner, "status")[1]["emsense"]["offered"])
+            with patch("turtle_checkin.monotonic", return_value=clock):
+                self.care(owner, "dismiss-pulse")
+            clock += 32
+            dismissed = self.care(owner, "status")[1]["emsense"]
+            self.assertFalse(dismissed["offered"])
+            self.assertIn("dismissed", dismissed["reason"])
+            self.assertNotIn("emsense", self.request("/api/care/view?token=" + room["viewer"])[1])
+            self.assertNotIn("emsense", self.care(room["viewer"], "status")[1])
+
+    def test_replay_room_with_live_pulse_keeps_per_input_provenance(self):
+        self.care(self.first, "pulse", enabled=True)
+        reader = self.pulse
+        with reader.lock:
+            reader.state, reader.port, reader.source = "streaming", "test-port", "USB fixture"
+            reader.quality, reader.pulse_bpm, reader.baseline_bpm = "stable", 100, 70
+            reader.support_reason = "baseline"
+        state = self.care(self.first, "rehearsal-scene", scene="quiet")[1]["emsense"]
+        self.assertEqual(state["inputs"]["pulse"]["source"], "live")
+        self.assertEqual(state["inputs"]["sound"]["source"], "replay")
+        self.assertEqual(state["inputs"]["motion"]["source"], "replay")
+        self.assertEqual((state["inputs"]["activity"]["source"], state["inputs"]["activity"]["value"]),
+                         ("replay", "quiet"))
+        self.assertEqual(state["action"], "general")
+        self.assertNotIn("active play", state["reason"])
+
+    def test_live_room_with_replay_pulse_preserves_unknown_context_and_private_work(self):
+        self.care(self.second, "pulse", enabled=True)
+        self.seed_replay()
+        box = self.box
+        box.monitor_room = True
+        sensors = box.bridge.snapshot.return_value
+        sensors.update(motion_mg=4, room={"status": "live", "sound": 10, "sound_delta_db": 0.8,
+                                          "baseline_dbfs": -50, "calibrated": True})
+        clock = 101
+        with patch("talk_box.monotonic", side_effect=lambda: clock):
+            def tick():
+                box.update_turtle()
+                return self.care(self.second, "status")[1]["emsense"]
+
+            self.assertFalse(tick()["offered"])
+            clock += 1.3
+            state = tick()
+            self.assertEqual((state["offered"], state["action"], state["inputs"]["activity"]["value"]),
+                             (True, "general", "unknown"))
+            self.assertNotIn("active play", state["reason"])
+            self.assertEqual(state["inputs"]["pulse"]["source"], "replay")
+            self.assertEqual(state["inputs"]["motion"], {"source": "live", "status": "fresh", "score": 16, "mg": 4})
+            self.assertEqual(state["inputs"]["sound"]["baseline_dbfs"], -50)
+            box.draft = {"id": "scripted-private", "text": "My own words", "listen": False}
+            clock += 0.5
+            state = tick()
+            self.assertFalse(state["offered"])
+            self.assertIn("draft", state["reason"])
+            box.draft = None
+            sensors["room"]["status"] = "paused"
+            clock += 5
+            state = tick()
+            self.assertEqual((state["offered"], state["action"], state["inputs"]["sound"]["score"]),
+                             (False, "waiting", None))
+            self.assertIn("audio", state["reason"])

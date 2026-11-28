@@ -2,17 +2,16 @@
 
 **Understanding the unspoken**
 
-A child covers their ears during class. Their caregiver can see the change and still needs to ask what would help. EMpath gives autistic children whose access to speech varies a way to answer, and gives the caregiver a way to offer support and check whether it helped. The first setting is a familiar school or home routine with a known caregiver. [Original project conversation](https://chatgpt.com/c/6b0971ec-6c20-83ec-9bda-cdac2b9c91c3)
+A teacher says “Let’s wrap up soon.” An autistic student needs to know when to stop and wants a quieter place to finish. EMpath gives the student a way to ask both questions and lets the teacher reply. The demo takes place in a familiar classroom routine. [Original project conversation](https://chatgpt.com/c/6b0971ec-6c20-83ec-9bda-cdac2b9c91c3)
 
-Both directions are available on the same turtle. **EMpath** uses local Whisper and acoustic measurements to help explain a short recording. With a configured API provider, Listen also uses recent conversation and the person's chosen communication preference to give a direct suggestion and a question when clarification would help. **EMsense** uses context to decide whether to offer a private check-in. **EMexpress** gives the child a way to answer and choose what to share. [Two-mode design conversation](https://chatgpt.com/c/6b0a7138-68ec-83ec-aa07-04f507a7eb98)
+Both directions are available on the same turtle. **EMpath / Listen** helps the student understand what someone said. **EMsense / Quick Words** helps the student say what would help. [Two-mode design conversation](https://chatgpt.com/c/6b0a7138-68ec-83ec-aa07-04f507a7eb98)
 
 ## Current hackathon demo
 
 | Part | What to show |
 | --- | --- |
-| **EMexpress** | The child can request or dismiss a private check-in, choose a symbol, type, or record a short clip for local transcription. The child reviews the draft, decides whether to include a communication preference, and chooses when to share. They can hide the message and give feedback after the caregiver offers help. |
-| **EMsense** | The caregiver chooses the current activity and can privately record an observable cue. On the rehearsal server, a fitted demonstration tree uses live BOX‑3 room sound and movement with labeled synthetic pulse. The caregiver sees the child’s exact confirmed words after Share, then can offer an accommodation or write a reply. |
-| **EMband** | The PulseSensor connects to the DevKit's analog input for a live waveform, quality and pulse estimate. After opt-in and a usable live baseline, a sustained change can open a private check-in. The labeled replay remains available on the same Mac. |
+| **Listen** | The wearer chooses to record a short clip. Whisper transcribes on the Mac. The review keeps the words, describes measured delivery and can offer a neutral question. An enabled model can use recent turns and the wearer’s communication preference. |
+| **Quick Words** | The wearer can bring up the word board or respond to a private invitation. Tap a phrase to speak it. The wearer chooses what to share and can say whether the reply helped. Room sound, turtle movement, shared activity and optional G9 pulse help prioritise suggestions on the short board. |
 
 Use consenting adult teammates to play a child and caregiver in a noisy classroom. The caregiver shares **Noisy classroom** and records **Covered their ears**. The child chooses **Too loud** and shares it when ready. The caregiver offers a quieter space. The child says whether it helped. For a second example, replay the same pulse during **Playtime**. The child can dismiss it, say they are okay, or ask for help. The caregiver’s response follows the child’s words. [Demo runbook](hackathon/DEMO.md) · [Stage script](hackathon/PITCH.md)
 
@@ -24,9 +23,8 @@ The decision tree was fitted to 8,000 generated windows of a proposed prompt pol
 
 | Capability | Current demo | Gap from the proposed design |
 | --- | --- | --- |
-| **EMpath · Understand others** | **Listen** records an intentional clip of up to eight seconds. The review keeps the transcript, describes measured delivery, and presents a private suggestion. With an API key, the model can consider F0, RMS, pace, pauses, MFCC, spectral flux, jitter, shimmer, and session context. | Continuous segmentation and broader participant evaluation remain open. Rehearse the same sentence in two deliveries on the mounted turtle. |
-| **EMsense · Offer a private check-in** | While paired, the BOX‑3 monitors room sound and movement. A sustained sound change can open Quick Words. The optical PulseSensor supplies live readings through G9 on the BOX‑3 Bread dock. Labeled replay uses a 70 BPM reference. | Repeat the live pulse fit check in the plush. Real interaction training and long-term personal baselines remain open. |
-| **EMexpress · Help others understand me** | Tap a word to speak it through the turtle. **All words** stays in a fixed order and offers an option to keep the short board fixed too. **Share to Mac** is an explicit action. **Not now** dismisses an invitation, and **Feedback** records whether a reply helped. | The Mac retains draft editing and communication preferences. Run the full handoff after mounting. |
+| **Listen** | Intentional capture, original transcript, measurable delivery, context and optional AI feedback. Local suggestions work offline. | Recheck speech and playback in the mounted turtle. Measure whether questions help people understand the speaker. |
+| **Quick Words** | Live relative sound and movement, optional G9 pulse and labeled replay, fixed full board, speech and deliberate caregiver sharing. | Recheck optical contact and the full handoff after mounting. Ask intended users whether suggested check-ins are welcome. |
 
 The stage sequence is a short speech clarification, followed by the noisy classroom and active play comparisons at the same replayed pulse. Finish with the student's explicit choice and feedback. The classifier demonstrates a prompt policy fitted to generated examples. Evaluating whether prompts help the intended users requires separate co-designed testing. [Demo runbook](hackathon/DEMO.md)
 
@@ -45,8 +43,8 @@ The current evidence is a scripted prototype rehearsal and physical bench checks
 | Part | What happens in the prototype |
 | --- | --- |
 | Mac captions | The Mac microphone captures speech. Local Whisper transcribes completed phrases. Optional cues use the transcript, acoustic measurements and recent conversation. When an exchange is unclear, the listener can use a neutral question to check. Large captions are available for a simpler reading experience. |
-| EMband | The turtle’s fingertip optical sensor connects to the BOX‑3 Bread dock at G9. The wearer can enable private pulse check-ins and set a resting baseline. A sustained change can offer a check-in. The wearer can ask for support directly or dismiss the invitation. |
-| EMexpress | The wearer can choose or edit a phrase, write their own, add what would help, and explicitly share. A companion tab on the same Mac shows the confirmed wording and optional request. The partner can acknowledge or ask for clarification. The wearer can hide the message or end the view. |
+| Pulse bench | The separate EMband firmware remains available for DevKit USB and Bluetooth tests. The stage turtle uses the BOX‑3 Bread dock at G9. |
+| Partner prototype | The earlier Express route supports typing and symbols, a private draft, a companion tab, a reply and revocation. |
 
 In the separate caption demonstration, a caption helps the wearer check what the partner meant. The wearer opens a private check-in, prepares a request, and shares it by choice. The partner reads it, confirms, and adjusts the conversation. An example is “I need more time to process what you said” with “Give me 30 seconds, then repeat the first step.” [Caption runbook](empath/DEMO.md)
 

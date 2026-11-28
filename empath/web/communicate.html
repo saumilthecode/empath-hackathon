@@ -15,9 +15,8 @@
     <div class="shell masthead-content">
       <a class="wordmark" href="/"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
       <nav class="top-links" aria-label="Main navigation">
-        <a id="bench-link" href="/" hidden>Captions</a>
+        <a id="bench-link" href="/" hidden>Listen</a>
         <a href="#quick-words-title" aria-current="page">Quick Words</a>
-        <a href="/conversation">Conversation</a>
       </nav>
     </div>
   </header>
@@ -99,6 +98,21 @@
         </section>
         <p id="checkin-narration" class="sr-only" role="status"></p>
 
+        <section id="listen-latest" class="care-panel" aria-labelledby="listen-review-title" hidden>
+          <h2 id="listen-review-title">Private Listen review</h2>
+          <p id="listen-feedback-source" class="care-hint"></p>
+          <p id="listen-clarification"></p>
+          <details id="listen-transcript-review" hidden>
+            <summary>What I heard</summary>
+            <p id="listen-transcript" dir="auto"></p>
+          </details>
+          <details>
+            <summary>Tone and explanation</summary>
+            <p><strong id="listen-tone"></strong></p>
+            <p id="listen-feedback"></p>
+          </details>
+        </section>
+
         <section class="care-panel care-pulse" id="turtle-pulse" aria-labelledby="turtle-pulse-title" hidden>
           <div class="care-pulse-header">
             <h2 id="turtle-pulse-title" tabindex="-1">Pulse</h2>
@@ -106,15 +120,10 @@
           </div>
           <p id="pulse-privacy" class="care-hint">A sustained rise from your resting pulse can offer a private check-in. You choose what to share.</p>
           <p id="replay-pulse-source" class="care-hint" hidden></p>
-          <p id="turtle-pulse-reference" class="care-hint" hidden></p>
-          <canvas id="turtle-pulse-graph" aria-hidden="true" hidden></canvas>
           <p id="turtle-pulse-status" class="care-hint" role="status" tabindex="-1"></p>
-          <p id="turtle-pulse-help" class="care-hint" hidden></p>
           <div class="care-buttons" id="turtle-pulse-controls">
             <button type="button" class="secondary-button" id="pulse-toggle" aria-describedby="pulse-privacy">Enable pulse check-ins</button>
-            <button type="button" class="secondary-button" id="turtle-pulse-baseline" aria-describedby="turtle-pulse-help" hidden>Set resting baseline</button>
-            <button type="button" class="secondary-button" id="turtle-pulse-connect" aria-controls="care-box" hidden>Connect turtle</button>
-            <button type="button" class="secondary-button" id="turtle-pulse-source" hidden>Use pulse replay</button>
+            <a id="pulse-setup-link" href="#sensor-setup" hidden>Sensor setup</a>
           </div>
         </section>
 
@@ -127,6 +136,28 @@
           <p id="preference-result" class="care-hint" role="status"></p>
         </details>
 
+      </div>
+    </div>
+
+    <details class="utility-disclosure care-operator" id="operator-tools">
+      <summary id="operator">Operator tools</summary>
+      <section class="care-panel diagnostic" id="checkin-diagnostics" aria-labelledby="diagnostics-title" hidden>
+        <div class="care-section-heading">
+          <h2 id="diagnostics-title">Check-in diagnostics</h2>
+          <span id="diagnostic-model" class="care-hint"></span>
+        </div>
+        <p id="rehearsal-result" class="diagnostic-outcome"></p>
+        <p id="diagnostic-reason"></p>
+        <p id="diagnostic-local" class="care-hint" hidden></p>
+        <dl class="diagnostic-inputs" aria-label="Inputs to the current decision">
+          <div><dt>Pulse</dt><dd id="diagnostic-pulse"></dd></div>
+          <div><dt>Room sound</dt><dd id="diagnostic-sound"></dd></div>
+          <div><dt>Movement</dt><dd id="diagnostic-motion"></dd></div>
+          <div><dt>Activity</dt><dd id="diagnostic-activity"></dd></div>
+        </dl>
+        <p id="diagnostic-options" class="care-hint"></p>
+      </section>
+      <div class="operator-controls">
         <details class="care-settings" id="care-box" hidden>
           <summary>Connect the turtle’s BOX-3</summary>
           <p class="care-hint" id="care-box-status" role="status"></p>
@@ -142,8 +173,38 @@
             <button type="button" class="secondary-button" id="care-box-disconnect" hidden>Disconnect</button>
           </div>
         </details>
+        <details class="care-settings" id="sensor-control-settings" hidden>
+          <summary id="sensor-setup">Pulse setup and calibration</summary>
+          <p id="pulse-opt-in-hint" class="care-hint">Enable pulse check-ins on the wearer’s screen to use these controls.</p>
+          <p id="turtle-pulse-reference" class="care-hint" hidden></p>
+          <canvas id="turtle-pulse-graph" aria-hidden="true" hidden></canvas>
+          <p id="turtle-pulse-help" class="care-hint" hidden></p>
+          <div class="care-buttons">
+            <button type="button" class="secondary-button" id="turtle-pulse-baseline" aria-describedby="turtle-pulse-help" hidden>Set resting baseline</button>
+            <button type="button" class="secondary-button" id="turtle-pulse-connect" aria-controls="care-box" hidden>Connect turtle</button>
+            <button type="button" class="secondary-button" id="turtle-pulse-source" hidden>Use pulse replay</button>
+          </div>
+        </details>
+        <details class="care-settings" id="turtle-rehearsal" hidden>
+          <summary>Sensor replay rehearsal</summary>
+          <p class="care-hint">The turtle sends room sound levels and movement when connected. It records speech when you tap <strong>Listen</strong>.</p>
+          <div class="care-buttons">
+            <button type="button" class="secondary-button" id="rehearsal-live" disabled>Use live sound and motion</button>
+            <button type="button" class="secondary-button" id="rehearsal-calibrate" hidden>Reset quiet baseline</button>
+          </div>
+          <p class="care-hint" id="rehearsal-input-status"></p>
+          <div id="rehearsal-presets">
+            <label for="rehearsal-scene">Simulated sound and movement</label>
+            <select id="rehearsal-scene">
+              <option value="">Turn off simulated sound and movement</option>
+              <option value="classroom">Noisy classroom</option>
+              <option value="play">Active play</option>
+              <option value="quiet">Quiet activity</option>
+            </select>
+          </div>
+        </details>
         <details class="care-settings" id="listen-settings" hidden>
-          <summary>Listen feedback</summary>
+          <summary>Listen provider settings</summary>
           <form id="listen-settings-form" autocomplete="off">
             <label class="cue-toggle"><input id="listen-ai-enabled" type="checkbox"> Use AI suggestions for Listen</label>
             <p class="care-hint">Audio stays on this Mac. If you enable AI suggestions, Listen sends the transcript, acoustic measurements, up to four prior Listen turns and any available caregiver reply, shared activity and communication preference to your API provider.</p>
@@ -159,41 +220,15 @@
             </div>
             <p id="listen-settings-status" class="care-hint" role="status"></p>
           </form>
-          <div id="listen-latest" hidden>
-            <p id="listen-feedback-source" class="care-hint"></p>
-            <p id="listen-clarification"></p>
-            <details id="listen-transcript-review" hidden>
-              <summary>What I heard</summary>
-              <p id="listen-transcript" dir="auto"></p>
-            </details>
-            <details>
-              <summary>Tone and explanation</summary>
-              <p><strong id="listen-tone"></strong></p>
-              <p id="listen-feedback"></p>
-            </details>
-          </div>
-        </details>
-        <details class="care-settings" id="turtle-rehearsal" hidden>
-          <summary>Sensor replay rehearsal</summary>
-          <p class="care-hint">The turtle sends room sound levels and movement when connected. It records speech when you tap <strong>Listen</strong>.</p>
-          <div class="care-buttons">
-            <button type="button" class="secondary-button" id="rehearsal-live" disabled>Use live sound and motion</button>
-            <button type="button" class="secondary-button" id="rehearsal-calibrate" hidden>Reset quiet baseline</button>
-          </div>
-          <p class="care-hint" id="rehearsal-input-status"></p>
-          <div id="rehearsal-presets">
-            <label for="rehearsal-scene">Simulated sound and movement</label>
-            <select id="rehearsal-scene">
-              <option value="">Use pulse only</option>
-              <option value="classroom">Noisy classroom</option>
-              <option value="play">Active play</option>
-              <option value="quiet">Quiet activity</option>
-            </select>
-          </div>
-          <p class="care-hint" id="rehearsal-result" role="status"></p>
         </details>
       </div>
-    </div>
+      <div class="operator-links">
+        <a href="/conversation">Conversation</a>
+        <a href="/express" data-full hidden>Text draft</a>
+        <a href="/study" data-full hidden>Listener study</a>
+        <a href="/pilot">Paired adult pilot</a>
+      </div>
+    </details>
     <p id="care-error" class="error" role="alert" hidden></p>
   </main>
 </body>

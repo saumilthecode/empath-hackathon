@@ -49,15 +49,15 @@ def create(path):
     choices = json.loads((WEB / "care-options.json").read_text())
     width, height = landscape(A4)
     sheet = canvas.Canvas(str(path), pagesize=(width, height), invariant=1)
-    sheet.setTitle("EMexpress paper choice board")
-    sheet.setSubject("An offline communication board with the same options as the EMexpress prototype")
+    sheet.setTitle("EMpath Quick Words paper board")
+    sheet.setSubject("The Quick Words choices for offline communication")
     margin = 33
     right = width - margin
     sheet.setFillColor(GREEN)
-    sheet.rect(margin, height - 58, 101, 24, stroke=0, fill=1)
+    sheet.rect(margin, height - 58, 107, 24, stroke=0, fill=1)
     sheet.setFillColor(white)
     sheet.setFont("Helvetica-Bold", 13)
-    sheet.drawString(margin + 9, height - 50, "EMexpress")
+    sheet.drawString(margin + 9, height - 50, "Quick Words")
     label(sheet, "What do you need?", margin, height - 103, 35, bold=True)
     label(sheet, "Point to a choice or use your own way to tell us.", margin, height - 130, 15)
 

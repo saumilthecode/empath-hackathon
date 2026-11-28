@@ -77,6 +77,48 @@ class ListenCancelTest(unittest.TestCase):
                     self.box.listen_worker.join(timeout=1)
         self.bridge.send_state.assert_called_once()
 
+    def test_cancel_releases_dispatcher_during_transcription(self):
+        started, release, cancelled = Event(), Event(), Event()
+
+        def blocked_transcription(pcm):
+            started.set()
+            release.wait(timeout=2)
+            return "A canceled turn.", {"delivery": {}}
+
+        self.box.transcribe.side_effect = blocked_transcription
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            worker = pool.submit(self.audio, 9, cancelled)
+            try:
+                self.assertTrue(started.wait(timeout=1))
+                cancelled.set()
+                worker.result(timeout=0.5)
+                self.assertIsNone(self.box.draft)
+                self.bridge.send_state.assert_not_called()
+            finally:
+                release.set()
+        self.bridge.send_state.assert_not_called()
+
+    def test_transcript_timeout_is_tagged_and_late_words_stay_private(self):
+        started, release = Event(), Event()
+
+        def blocked_transcription(pcm):
+            started.set()
+            release.wait(timeout=0.8)
+            return "A stale turn.", {"delivery": {}}
+
+        self.box.transcribe.side_effect = blocked_transcription
+        with patch("talk_box.LISTEN_REPLY_BUDGET_SECONDS", 0.15):
+            try:
+                self.audio(11, Event())
+                self.assertTrue(started.is_set())
+                self.assertIsNone(self.box.draft)
+                state = self.bridge.send_state.call_args.args[0]
+                self.assertIn("Speech recognition", state["status"])
+                self.assertEqual((state["capture_id"], state["draft_capture_id"]), (11, 0))
+            finally:
+                release.set()
+        self.bridge.send_state.assert_called_once()
+
     def test_cancel_retracts_only_the_matching_review_in_a_completion_race(self):
         self.audio(4, Event())
         self.box.event(self.bridge, self.owner, {"event": "audio_cancel", "capture_id": 3})

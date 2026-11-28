@@ -172,6 +172,19 @@ class PulseRecordTests(unittest.TestCase):
             self.assertIsNone(paused["pulse_bpm"])
             self.assertEqual(paused["baseline_bpm"], current["pulse_bpm"])
             self.assertEqual(paused["samples"], [])
+            self.assertTrue(paused["stale"])
+
+    def test_unusable_estimate_cannot_calibrate_or_trigger_a_prompt(self):
+        reader = PulseReader()
+        reader.state = "streaming"
+        reader.update_estimate(70, "adjust", 0)
+        self.assertFalse(reader.set_baseline())
+        reader.update_estimate(70, "stable", 1)
+        self.assertTrue(reader.set_baseline())
+        for now in (2, 10):
+            reader.update_estimate(100, "adjust", now)
+        self.assertIsNone(reader.support_reason)
+        self.assertIsNone(reader.pulse_bpm)
 
     def test_reset_drops_an_in_flight_estimate_without_waiting_on_it(self):
         reader = PulseReader()

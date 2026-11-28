@@ -117,6 +117,9 @@ class ListenFeedbackTest(unittest.TestCase):
              "The approving words follow a problem.", "Is there something we need to fix?", "sarcastic"),
             ("Yeah, that’s great.", (), "sarcastic", "that’s great", "printer jammed",
              "The approving words follow a problem.", "Is there something we need to fix?", None),
+            ("Yeah, that’s great.", ("The printer jammed again.", "We cleared it. The prints look good now."),
+             "sarcastic", "that’s great", "printer jammed", "The approving words follow a problem.",
+             "Is there something we need to fix?", None),
             ("Yeah, that’s great.", (), "unclear", None, None,
              "The words express approval, but the situation is unclear.", "Does that work for you?", "unclear"),
             ("Thanks for helping. I’m glad you’re here.", (), "warm", "I’m glad you’re here", None,
@@ -152,11 +155,15 @@ class ListenFeedbackTest(unittest.TestCase):
             request = json.loads(opener.open.call_args.args[0].data)
             self.assertIn("cannot establish sound pressure", request["input"][0]["content"])
 
-    def test_the_thirty_word_budget_includes_the_tone_label_and_question(self):
+    def test_provider_feedback_obeys_each_display_budget(self):
         reply = {"tone": "straightforward", "tone_quote": None, "context_quote": None,
-                 "feedback": "word " * 20, "question": "What do you want me to change?"}
-        self.assertIsNone(feedback_payload(reply))
-        self.assertIsNotNone(feedback_payload({**reply, "feedback": "word " * 19}))
+                 "feedback": "word " * 16, "question": "Would you like me to try reading the whole message?"}
+        self.assertIsNotNone(feedback_payload(reply))
+        self.assertIsNone(feedback_payload({**reply, "feedback": "word " * 17, "question": None}))
+        self.assertIsNone(feedback_payload({**reply, "feedback": "!"}))
+        self.assertIsNone(feedback_payload({**reply, "question": "?"}))
+        self.assertIsNone(feedback_payload({**reply, "feedback": "Try asking them.",
+                                            "question": "Would you like me to try reading the whole message again?"}))
 
     def test_dotenv_openai_key_stays_on_the_official_endpoint(self):
         with patch.dict("os.environ", {"EMPATH_LLM_ENABLED": "1"}, clear=True), \

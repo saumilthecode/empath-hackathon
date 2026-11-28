@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f6f2">
-  <title>EMpath live captions</title>
+  <title>EMpath · Listen</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -15,83 +15,110 @@
     <div class="shell masthead-content">
       <a href="#title" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
       <nav class="top-links" aria-label="Main navigation">
-        <a href="#title" aria-current="page">Captions</a>
+        <a href="#title" aria-current="page">Listen</a>
         <a href="/communicate">Quick Words</a>
-        <a href="/conversation">Conversation</a>
       </nav>
     </div>
   </header>
-  <main class="shell">
-    <section class="heading" aria-labelledby="title">
-      <h1 id="title" tabindex="-1">Live captions</h1>
-      <p>Speech stays on this Mac.</p>
-    </section>
-
-    <section class="card controls" aria-label="Listening controls">
-      <button id="listen" class="primary" type="button"><span class="record-icon" aria-hidden="true"></span><span id="listen-label">Start listening</span></button>
-      <label class="input-label" for="input">Microphone <select id="input"><option value="">System default</option></select></label>
-      <label class="cue-toggle"><input id="show-cues" type="checkbox" checked> Show cues</label>
-      <button id="large-captions" class="secondary-button" type="button" aria-pressed="false">Large captions</button>
-      <button id="pulse-support" class="secondary-button" type="button">Request a pause</button>
-      <p class="status" id="status" role="status" data-state="ready">Ready</p>
-    </section>
-    <p id="error" class="error" role="alert" hidden></p>
-    <div id="pulse-notice" class="clarification express-checkin" hidden>
-      <p id="pulse-notice-text" role="status"></p>
-      <div class="card-actions checkin-actions">
-        <a id="pulse-express" class="secondary-button" href="/express" target="_blank" rel="noopener noreferrer">Open private draft</a>
-        <button id="pulse-dismiss" class="quiet" type="button">Dismiss</button>
-      </div>
+  <main class="shell listen-shell">
+    <div class="heading">
+      <h1 id="title" tabindex="-1">Listen</h1>
+      <p>Read what someone said and choose what to ask.</p>
     </div>
+    <section class="card listening-card" aria-labelledby="transcript-title">
+      <div class="card-header">
+        <h2 id="transcript-title" tabindex="-1">Live captions</h2>
+        <p class="status" id="status" role="status" data-state="ready">Ready</p>
+      </div>
+      <div class="listening-actions">
+        <button id="listen" class="primary" type="button"><span class="record-icon" aria-hidden="true"></span><span id="listen-label">Start listening</span></button>
+        <button id="large-captions" class="secondary-button" type="button" aria-pressed="false">Large captions</button>
+        <button type="button" id="clear" class="quiet" disabled>Clear captions</button>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+      <p id="empty" class="caption-empty">Start when the speaker is ready. Speech stays on this Mac.</p>
+      <div id="turns" class="turns" role="log" aria-label="Live captions" aria-relevant="additions" tabindex="0"></div>
+    </section>
 
-    <div class="workspace">
-      <section class="transcript card" aria-labelledby="transcript-title">
-        <div class="card-header">
-          <h2 id="transcript-title">Conversation</h2>
-          <div class="card-actions"><button type="button" id="export" class="quiet" disabled>Save session</button><button type="button" id="clear" class="quiet" disabled>Clear</button></div>
-        </div>
-        <p id="empty" class="empty">Start listening to see captions.</p>
-        <div id="turns" class="turns" role="log" aria-label="Live captions" aria-relevant="additions" tabindex="0"></div>
-        <details class="comparison clip-controls">
-          <summary>Study recording</summary>
-          <p>With the speaker’s permission, keep the latest captioned phrase in this tab for a WAV download.</p>
-          <div class="card-actions">
-            <label class="cue-toggle"><input id="keep-clip" type="checkbox"> Keep latest audio clip</label>
-            <button type="button" id="save-clip" class="secondary-button" disabled>Save WAV</button>
-          </div>
-        </details>
-      </section>
-      <div class="side">
+    <div class="listen-lower">
       <aside class="card cue" id="cue" aria-labelledby="cue-title">
-        <div class="card-header"><h2 id="cue-title">Latest cue</h2></div>
-        <p id="cue-empty" class="empty">Cues will appear with the first caption.</p>
+        <div class="card-header"><h2 id="cue-title">A question to ask</h2></div>
+        <p id="cue-empty" class="empty">A suggestion may appear when the words are unclear.</p>
         <div id="cue-content" hidden>
-          <p id="interpretation" class="interpretation"></p>
-          <dl class="cue-facts">
-            <div><dt>Literal wording</dt><dd id="literal"></dd></div>
-            <div><dt>Vocal tone</dt><dd id="tone"></dd></div>
-          </dl>
-          <p id="explanation" class="explanation"></p>
           <div id="clarification" class="clarification" hidden>
-            <h3>You could ask</h3><p id="clarification-text"></p>
+            <h3 class="sr-only">You could ask</h3><p id="clarification-text"></p>
           </div>
+          <p id="explanation" class="explanation"></p>
           <details class="comparison">
-            <summary>Text-only comparison</summary>
-            <p id="text-interpretation"></p><p id="text-explanation"></p>
-          </details>
-          <details class="comparison">
-            <summary>Measured audio cues</summary>
-            <dl class="metrics">
-              <div><dt>Pitch range</dt><dd id="pitch-range"></dd></div>
-              <div><dt>Audio level</dt><dd id="volume"></dd></div>
-              <div><dt>Speaking pace</dt><dd id="pace"></dd></div>
-              <div><dt>Caption delay</dt><dd id="caption-delay"></dd></div>
+            <summary>Words and delivery</summary>
+            <p id="interpretation" class="interpretation"></p>
+            <dl class="cue-facts">
+              <div><dt>Literal wording</dt><dd id="literal"></dd></div>
+              <div><dt>Vocal tone</dt><dd id="tone"></dd></div>
             </dl>
           </details>
         </div>
       </aside>
-      <section class="card pulse" aria-labelledby="pulse-title">
-        <div class="card-header"><h2 id="pulse-title">Pulse</h2><button class="secondary-button" id="pulse-button" type="button" disabled>Connect</button></div>
+      <section class="card listen-reply" aria-labelledby="reply-title">
+        <h2 id="reply-title">My reply</h2>
+        <p>Choose a message or take a pause.</p>
+        <div class="card-actions">
+          <a href="/communicate" class="secondary-button">Use Quick Words</a>
+          <button id="pulse-support" class="secondary-button" type="button">Request a pause</button>
+        </div>
+        <div id="pulse-notice" class="clarification" hidden>
+          <p id="pulse-notice-text" role="status"></p>
+          <div class="card-actions checkin-actions">
+            <a id="pulse-express" class="secondary-button" href="/express" target="_blank" rel="noopener noreferrer">Open private draft</a>
+            <button id="pulse-dismiss" class="quiet" type="button">Dismiss</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <details class="utility-disclosure" id="listen-options">
+      <summary>Listening options</summary>
+      <div class="card-actions">
+        <label class="input-label" for="input">Microphone <select id="input"><option value="">System default</option></select></label>
+        <label class="cue-toggle"><input id="show-cues" type="checkbox" checked> Show suggestions</label>
+        <button type="button" id="export" class="secondary-button" disabled>Save session</button>
+      </div>
+      <p id="pulse-help" class="pulse-help"><a href="/communicate#turtle-pulse" target="_blank" rel="noopener">Set up pulse check-ins</a></p>
+    </details>
+    <details class="utility-disclosure" id="listen-operator">
+      <summary>Operator tools</summary>
+      <div class="operator-links">
+        <a href="/communicate#operator">Turtle setup and check-in diagnostics</a>
+        <a href="/conversation">Conversation</a>
+        <a href="/express">Text draft</a>
+        <a href="/study">Listener study</a>
+        <a href="/pilot">Paired adult pilot</a>
+      </div>
+      <div id="operator-analysis" hidden>
+      <details class="comparison">
+        <summary>Text-only comparison</summary>
+        <p id="text-interpretation"></p><p id="text-explanation"></p>
+      </details>
+      <details class="comparison">
+        <summary>Measured audio cues</summary>
+        <dl class="metrics">
+          <div><dt>Pitch range</dt><dd id="pitch-range">—</dd></div>
+          <div><dt>Audio level</dt><dd id="volume">—</dd></div>
+          <div><dt>Speaking pace</dt><dd id="pace">—</dd></div>
+          <div><dt>Caption delay</dt><dd id="caption-delay">—</dd></div>
+        </dl>
+      </details>
+      </div>
+      <details class="comparison clip-controls">
+        <summary>Study recording</summary>
+        <p>With the speaker’s permission, keep the latest captioned phrase in this tab for a WAV download.</p>
+        <div class="card-actions">
+          <label class="cue-toggle"><input id="keep-clip" type="checkbox"> Keep latest audio clip</label>
+          <button type="button" id="save-clip" class="secondary-button" disabled>Save WAV</button>
+        </div>
+      </details>
+      <section class="pulse comparison" aria-labelledby="pulse-title">
+        <div class="card-header"><h2 id="pulse-title">Separate pulse reader</h2><button class="secondary-button" id="pulse-button" type="button" disabled>Connect</button></div>
+        <p class="hint">Use turtle setup for a sensor on the BOX-3 Bread dock.</p>
         <div class="card-actions pulse-device" id="pulse-device-tools">
           <label class="input-label" for="pulse-device">Sensor device <select id="pulse-device"><option value="">Auto-detect USB</option></select></label>
           <button id="pulse-scan" class="quiet" type="button">Find Bluetooth</button>
@@ -106,14 +133,8 @@
           </dl>
           <div class="card-actions"><button id="pulse-calibrate" class="secondary-button" type="button" disabled>Set baseline</button></div>
         </div>
-        <p class="pulse-help" id="pulse-help"><a href="/communicate#turtle-pulse" target="_blank" rel="noopener">Set up pulse check-ins</a></p>
       </section>
-      </div>
-    </div>
-    <nav class="page-links" aria-label="More tools">
-      <a href="/express">Text draft</a>
-      <a href="/study">Listener study</a>
-    </nav>
+    </details>
   </main>
 </body>
 </html>

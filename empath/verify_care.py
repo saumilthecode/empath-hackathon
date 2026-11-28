@@ -6,16 +6,62 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from verify import CHROME, demo_server, start_conversation
+from verify import CHROME, demo_server, open_disclosure, start_conversation
 
 
 TILE_TOP = "(tile) => tile.getBoundingClientRect().top + window.scrollY"
+
+
+def verify_audio_checkin_gate(child):
+    checkin = child.locator("#checkin")
+    child.get_by_role("button", name="Too loud", exact=True).click()
+    child.get_by_role("button", name="Hear my draft").click()
+    expect(child.get_by_role("button", name="Stop reading")).to_be_focused()
+    expect(checkin).to_be_hidden()
+    child.get_by_role("button", name="Stop reading").click()
+    expect(checkin).to_be_visible()
+    child.get_by_role("button", name="Clear draft").click()
+
+    # Hold the local transcription response so the upload state is observable.
+    pending = []
+    path = "**/api/conversation/transcribe"
+    child.route(path, lambda route: pending.append(route))
+    try:
+        child.get_by_role("button", name="Record my words").click()
+        expect(child.get_by_role("button", name="Stop recording")).to_be_focused()
+        expect(checkin).to_be_hidden()
+        use = child.get_by_role("button", name="Use clip")
+        expect(use).to_be_visible(timeout=13000)
+        expect(checkin).to_be_hidden()
+        with child.expect_request(lambda request: request.url.endswith("/api/conversation/transcribe")):
+            use.click()
+        expect(child.get_by_role("button", name="Transcribing…")).to_be_disabled()
+        expect(checkin).to_be_hidden()
+        assert len(pending) == 1
+        pending[0].fulfill(json={"transcript": "Please give me time."})
+        expect(child.get_by_label("Write your own message")).to_have_value("Please give me time.")
+        expect(checkin).to_be_hidden()
+        child.get_by_role("button", name="Clear draft").click()
+        expect(checkin).to_be_visible()
+    finally:
+        child.unroute(path)
 
 
 def verify_care(browser, url, args, evidence):
     manual = args.manual or args.communication_only
     wearer = browser.new_context(viewport={"width": 1280, "height": 900})
     helper = browser.new_context(viewport={"width": 1280, "height": 900})
+    audio_fixture = not (args.webkit or args.usb or manual)
+    if audio_fixture:
+        # Keep OS speech output local to the test and let Stop reading end it explicitly.
+        wearer.add_init_script("""
+          const speech = new EventTarget();
+          speech.getVoices = () => [{localService: true, lang: 'en-US'}];
+          speech.speak = () => {};
+          speech.cancel = () => {};
+          Object.defineProperty(window, 'speechSynthesis', {value: speech});
+          Object.defineProperty(window, 'SpeechSynthesisUtterance', {value: class extends EventTarget {}});
+        """)
     errors = []
     for context in (wearer, helper):
         context.on("page", lambda page: page.on("pageerror", lambda fault: errors.append(str(fault))))
@@ -28,15 +74,18 @@ def verify_care(browser, url, args, evidence):
         assert wearer.request.get(url + "/api/pulse").status == 503
         assert wearer.request.post(url + "/api/analyze", data={}).status == 503
         assert wearer.request.get(url + "/pilot").ok
-        expect(child.get_by_role("link", name="Captions")).to_be_hidden()
+        expect(child.get_by_role("link", name="Listen", exact=True)).to_be_hidden()
         expect(child.locator("#turtle-pulse")).to_be_hidden()
         conversation = wearer.new_page()
         conversation.goto(url + "/conversation")
-        expect(conversation.get_by_role("link", name="Captions")).to_be_hidden()
+        expect(conversation.get_by_role("link", name="Listen", exact=True)).to_be_hidden()
         conversation.close()
     else:
         quick_words = sensor.get_by_role("navigation", name="Main navigation").get_by_role("link", name="Quick Words")
         expect(quick_words).to_have_attribute("href", "/communicate")
+        expect(sensor.get_by_role("navigation", name="Main navigation").get_by_role("link")).to_have_text(["Listen", "Quick Words"])
+        expect(sensor.get_by_role("link", name="Conversation", exact=True)).to_be_hidden()
+        open_disclosure(sensor, "#listen-options")
         with wearer.expect_page() as opened:
             sensor.get_by_role("link", name="Set up pulse check-ins").click()
         child = opened.value
@@ -99,7 +148,7 @@ def verify_care(browser, url, args, evidence):
     custom_choice.click()
     draft_text.fill(private_text)
     navigation = child.get_by_role("navigation", name="Main navigation")
-    conversation_link = navigation.get_by_role("link", name="Conversation", exact=True)
+    conversation_link = child.locator("#operator-tools").get_by_role("link", name="Conversation", exact=True)
     quick_words_link = navigation.get_by_role("link", name="Quick Words", exact=True)
     quick_words_link.click()
     expect(link).to_have_attribute("href", initial_address)
@@ -107,6 +156,7 @@ def verify_care(browser, url, args, evidence):
     assert public_view(initial_address) == {"active": True, "message": None, "response": None, "context": "unknown",
                                             "caregiver_observation": "", "feedback": None}
 
+    open_disclosure(child, "#operator-tools")
     conversation_link.click()
     expect(child).to_have_url(url + "/conversation")
     expect(caregiver.locator("#connection-status")).to_contain_text("link has ended")
@@ -121,6 +171,7 @@ def verify_care(browser, url, args, evidence):
     child.get_by_role("button", name="Clear draft").click()
     expect(draft_text).to_have_value("")
     expect(custom_choice).to_have_attribute("aria-pressed", "false")
+    open_disclosure(child, "#operator-tools")
     conversation_link.click()
     quick_words_link.click()
     expect(draft_text).to_have_value("")
@@ -219,6 +270,8 @@ def verify_care(browser, url, args, evidence):
     if args.usb:
         start_conversation(sensor, args.usb)
     elif not manual:
+        open_disclosure(child, "#operator-tools")
+        open_disclosure(child, "#sensor-control-settings")
         child.get_by_role("button", name="Use pulse replay").click()
         expect(child.locator("#turtle-pulse-value")).to_have_text(re.compile(r"(?:6[8-9]|7[0-2]) BPM"), timeout=16000)
         expect(child.locator("#replay-pulse-source")).to_have_text("Synthetic replay")
@@ -249,6 +302,10 @@ def verify_care(browser, url, args, evidence):
         viewer_state()
         expect(caregiver.locator("#observation")).to_be_hidden()
         child.set_viewport_size({"width": 1280, "height": 900})
+        expect(child.locator("#diagnostic-pulse")).to_contain_text("Synthetic replay")
+        expect(child.locator("#diagnostic-sound")).to_have_text("Unavailable")
+        expect(child.locator("#diagnostic-motion")).to_have_text("Unavailable")
+        expect(child.locator("#diagnostic-activity")).to_contain_text("Manual · shared · Noisy classroom")
         child.get_by_text("Sensor replay rehearsal", exact=True).click()
         expect(child.locator("#turtle-pulse-reference")).to_have_text("Baseline 70 BPM")
         expect(child.get_by_role("button", name="Use live sound and motion")).to_be_disabled()
@@ -258,10 +315,38 @@ def verify_care(browser, url, args, evidence):
         expect(checkin).to_have_attribute("aria-expanded", "true")
         expect(child.locator("#checkin-text")).to_contain_text("Would a quieter place help?")
         expect(child.locator("#rehearsal-result")).to_contain_text("Private check-in offered")
+        expect(child.locator("#checkin-reason")).to_have_text("The synthetic replay shows a louder room.")
+        expect(child.locator("#diagnostic-model")).to_contain_text("Decision tree")
+        expect(child.locator("#diagnostic-pulse")).to_contain_text("100 BPM")
+        for source in ["pulse", "sound", "motion", "activity"]:
+            expect(child.locator(f"#diagnostic-{source}")).to_contain_text("Synthetic replay")
+        expect(child.locator("#diagnostic-options")).to_contain_text("quieter", ignore_case=True)
+        expect(caregiver.locator("#checkin-diagnostics")).to_have_count(0)
+        custom_choice.click()
+        with child.expect_response(lambda response: response.url.endswith("/api/care/status")):
+            draft_text.fill("A private draft for this check.")
+            draft_text.evaluate("(input) => input.setSelectionRange(2, 9)")
+        expect(draft_text).to_be_focused()
+        assert draft_text.evaluate("(input) => [input.selectionStart, input.selectionEnd]") == [2, 9]
+        expect(checkin).to_have_attribute("aria-expanded", "false")
+        expect(child.locator("#checkin")).to_be_hidden()
+        expect(child.locator("#diagnostic-local")).to_contain_text("paused in this tab")
+        checkin.click()
+        expect(child.locator("#checkin")).to_be_visible()
+        expect(child.locator("#checkin-text")).to_have_text("What would help?")
+        expect(draft_text).to_have_value("A private draft for this check.")
+        viewer_state()
+        child.get_by_role("button", name="No check-in needed").click()
+        expect(child.locator("#checkin")).to_be_hidden()
+        child.get_by_role("button", name="Clear draft").click()
         expect(caregiver.locator("#waiting")).to_be_visible()
+        if audio_fixture:
+            verify_audio_checkin_gate(child)
         viewer_state()
         scene.select_option("play")
         expect(child.locator("#rehearsal-result")).to_contain_text("No automatic invitation")
+        expect(child.locator("#diagnostic-reason")).to_contain_text("active play")
+        expect(child.locator("#diagnostic-pulse")).to_contain_text("100 BPM")
         expect(child.locator("#checkin")).to_be_hidden()
         expect(caregiver.locator("#waiting")).to_be_visible()
         scene.select_option("")
@@ -392,6 +477,14 @@ def verify_care(browser, url, args, evidence):
         other.get_by_role("button", name="Turn off pulse check-ins").click()
         expect(other.locator("#turtle-pulse-status")).to_have_text("Pulse check-ins are off.")
         expect(other.locator("#turtle-pulse-graph")).to_be_hidden()
+        open_disclosure(other, "#operator-tools")
+        open_disclosure(other, "#turtle-rehearsal")
+        preset = other.get_by_label("Simulated sound and movement")
+        preset.select_option("classroom")
+        expect(other.locator("#diagnostic-pulse")).to_contain_text("Unavailable · off")
+        expect(other.locator("#diagnostic-sound")).to_contain_text("Synthetic replay")
+        preset.select_option("")
+        expect(other.locator("#diagnostic-sound")).to_have_text("Unavailable")
     assert not errors, errors
     subject = "communication only" if args.communication_only else "live USB" if args.usb else "no sensor" if manual else "labeled synthetic pulse"
     print(f"PASS ({subject}) — setup, context, choice, explicit sharing, scoped disclosure, caregiver action, child feedback, revocation, and text reflow.", flush=True)
@@ -415,7 +508,9 @@ def main():
         if options.webkit:
             browser = playwright.webkit.launch(headless=True)
         else:
-            browser = playwright.chromium.launch(executable_path=options.chrome, headless=True)
+            browser = playwright.chromium.launch(executable_path=options.chrome, headless=True, args=[
+                "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+            ])
         verify_care(browser, url, options, folder)
         browser.close()
 

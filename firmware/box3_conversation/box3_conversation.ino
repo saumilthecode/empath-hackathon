@@ -1179,7 +1179,8 @@ void reportMotion() {
   static uint8_t count = 0;
   static int16_t previous[3];
   static uint32_t movement = 0;
-  if (!hostReady || !careMode || !motionAddress || playing || sending || view == View::Recording) {
+  if (!hostReady || !careMode || !motionAddress || playing || expectAudio || receiving || sending ||
+      waitingForCapture || view == View::Recording) {
     count = 0;
     movement = 0;
     return;
@@ -1187,7 +1188,11 @@ void reportMotion() {
   if (millis() - lastSample < 20) return;
   lastSample = millis();
   int16_t axes[3];
-  if (!motionSample(axes)) return;
+  if (!motionSample(axes)) {
+    count = 0;
+    movement = 0;
+    return;
+  }
   for (uint8_t axis = 0; axis < 3; ++axis) {
     if (count) movement += abs(int32_t(axes[axis]) - previous[axis]);
     previous[axis] = axes[axis];
@@ -1369,7 +1374,8 @@ void loop() {
     openView(hasReview ? View::ListenReview : View::Home);
   }
   if (hostReady && careMode && view == View::Home && !wasTouched && !playing && !expectAudio &&
-      !sending && !waitingForCapture && checkinId.length() && checkinId != shownCheckin) {
+      !receiving && !sending && !waitingForCapture && !waitingForPhrase && (!draftId.length() || listenReview) &&
+      checkinId.length() && checkinId != shownCheckin) {
     openQuickWords(true);
   }
   if (view == View::Recording) advanceCapture();

@@ -47,6 +47,8 @@ _CLEAR_REPLIES = {
     "no": "The speaker said no.",
     "no thanks": "The speaker declined.",
     "no thank you": "The speaker declined.",
+    "nope": "The speaker said no.",
+    "not today": "The speaker declined for today.",
     "not now": "The speaker declined for now.",
     "stop": "The speaker asked to stop.",
     "please stop": "The speaker asked to stop.",
@@ -58,10 +60,11 @@ _CLEAR_REPLIES = {
     "yes thanks": "The speaker said yes.",
     "yes thank you": "The speaker said yes.",
 }
-_INITIAL_NO = re.compile(r"^no(?:\s*[,!.:–—-]|\s+(?:thanks|thank you)\b)")
-_REFUSAL = re.compile(r"^i(?:(?:'d| would) rather not| (?:don't|do not) want|(?:'m| am) not comfortable)\b")
-_STOP = re.compile(r"^(?:please )?(?:stop (?:touching|doing|saying|asking|talking|moving|the|this|that)|"
-                   r"(?:don't|do not) (?:touch|ask|move|tell|share|record|take|open|use|turn)|leave me alone)\b")
+_INITIAL_NO = re.compile(r"^(no|nope)(?:\s*[,!.:–—-]|\s+(?:thanks|thank you)\b)")
+_REFUSAL = re.compile(r"^i(?:(?:'d| would) (?:rather|prefer) not| (?:don't|do not) want|(?:'m| am) not comfortable)\b")
+_STOP = re.compile(r"^(?:please )?(?:stop (?:touching|doing|saying|asking|talking|moving|the|this|that|it)|"
+                   r"(?:don't|do not) (?:touch|ask|move|tell|share|record|take|open|use|turn|follow)|leave me alone)\b")
+_COULD_USE = re.compile(r"\bcould use (?:another|some more|a little)\b")
 _INDIRECT = {
     "it's loud in here": ("describing the noise", "asking for a change",
                           "Would you like me to change something about the noise?"),
@@ -106,29 +109,31 @@ def _normalize(text):
     return " ".join(text.casefold().replace("’", "'").split())
 
 
+def _direct_reply(text):
+    reply = _CLEAR_REPLIES.get(text.rstrip(".!").strip().replace(",", ""))
+    if reply:
+        return reply
+    if refusal := _INITIAL_NO.match(text):
+        return f"The speaker opened with “{refusal[1]}.” Their full reply gives the context."
+    if _REFUSAL.match(text):
+        return "The speaker expressed a refusal or a limit."
+    if _STOP.match(text):
+        return "The speaker asked for something to stop or be avoided."
+    return ""
+
+
 def clear_reply(source):
-    text = _normalize(source)
-    phrase = text.rstrip(".!").strip().replace(",", "")
-    return bool(phrase in _CLEAR_REPLIES or _INITIAL_NO.match(text) or
-                (not text.endswith("?") and (_REFUSAL.match(text) or _STOP.match(text))))
+    return bool(_direct_reply(_normalize(source)))
 
 
 def _clarify(source, context):
     text = _normalize(source)
     phrase = text.rstrip(".!").strip()
-    reply = _CLEAR_REPLIES.get(phrase.replace(",", ""))
-    if reply:
+    if reply := _direct_reply(text):
         return reply, ""
-    if _INITIAL_NO.match(text):
-        return "The speaker opened with “no.” Their full reply gives the context.", ""
-    if not text.endswith("?"):
-        if _REFUSAL.match(text):
-            return "The speaker expressed a refusal or a limit.", ""
-        if _STOP.match(text):
-            return "The speaker asked for something to stop or be avoided.", ""
     if _WRAP_UP.fullmatch(phrase.rstrip("?")):
         return ("“Wrap up” means finish. “Soon” leaves the stopping time open.",
-                "Should I stop now, or is there time to finish this part?")
+                "Should I stop now or finish this part?")
     if text.endswith("?") and _TIME_QUESTION.match(text):
         return "The speaker is asking about timing.", ""
     spoken = _normalize(_QUOTATION.sub(" … ", source))
@@ -164,6 +169,8 @@ def _clarify(source, context):
                 "Can you show me exactly what you mean?")
     if _VAGUE_REQUEST.search(spoken):
         return "The request leaves the first step open.", "What's one specific change you'd like?"
+    if not text.endswith("?") and _COULD_USE.search(spoken):
+        return "The speaker may be asking for something that would help.", "What change would help?"
     if text.endswith("?") and _OFFER.match(text):
         return "The speaker is asking what you’d like to do.", ""
     if _DIRECT_REQUEST.match(text):

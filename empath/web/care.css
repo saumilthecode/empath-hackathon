@@ -149,11 +149,28 @@
 .care-note p { overflow-wrap: anywhere; }
 .care-shell > .error { margin-top: 16px; }
 
+.care-operator { margin-top: 24px; }
+.diagnostic { margin-block: 4px 16px; }
+.diagnostic-outcome { color: var(--green-dark); font-size: 1.25rem; font-weight: 700; }
+#diagnostic-reason { margin-top: 4px; }
+.diagnostic-inputs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+.diagnostic-inputs > div { border-top: 1px solid var(--border); padding-block: 8px; }
+.operator-controls { max-width: 62ch; }
+.operator-controls .care-settings[open] { padding-bottom: 12px; }
+#listen-latest > details { margin-top: 8px; }
+#listen-latest summary { min-height: 44px; padding-block: 10px; color: var(--green-dark); font-weight: 650; }
+#listen-clarification { margin-top: 8px; font-size: 1.125rem; }
 @media (max-width: 940px) {
   .choice-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
   .care-scene { flex-basis: 100%; }
+  .diagnostic-inputs { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .care-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .care-side { gap: 12px; }
   .choice-board { gap: 8px; }

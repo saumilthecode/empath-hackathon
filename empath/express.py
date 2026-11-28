@@ -3,6 +3,8 @@ import secrets
 import threading
 import time
 
+from turtle_checkin import PrivateCheckIn
+
 
 SESSION_SECONDS = 30 * 60
 SENDER_LEASE_SECONDS = 75
@@ -151,7 +153,21 @@ class ExpressSessions:
             if not entry or not entry["care"]:
                 return False
             entry["sense_scene"] = scene
+            if not scene:
+                entry.pop("replay_gate", None)
             return True
+
+    def replay_invitation(self, owner, scene, action):
+        with self.lock:
+            self.prune()
+            entry = self.sessions.get(self.owners.get(owner))
+            if not entry or not scene or entry["sense_scene"] != scene:
+                return None, False
+            if "replay_gate" not in entry:
+                entry["replay_gate"] = PrivateCheckIn()
+            gate = entry["replay_gate"]
+            now = time.monotonic()
+            return gate.observe(action, now), gate.dismissed or now < gate.cooldown_until
 
     def attach_pulse(self, owner, enabled, reset_calibration):
         with self.lock:
@@ -186,8 +202,12 @@ class ExpressSessions:
     def dismiss_pulse(self, owner, clear_invitation):
         with self.lock:
             self.prune()
-            if self.pulse_owner != owner:
-                return False
-            clear_invitation()
-            return True
+            entry = self.sessions.get(self.owners.get(owner))
+            gate = entry and entry.get("replay_gate")
+            if gate:
+                gate.dismiss()
+            if self.pulse_owner == owner:
+                clear_invitation()
+                return True
+            return bool(gate)
 

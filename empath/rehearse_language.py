@@ -1,10 +1,10 @@
 """Fixed synthetic holdout for the local wording engine and repair loop.
 
-Run python3 empath/rehearse_language.py. These prompts were separate from the
-rule-editing examples for this revision. They measure behavior on this set.
+Run python3 empath/rehearse_language.py for the fixed wording checks. Add
+--listen-audio with a local Whisper model file to compare scripted recordings.
 """
 
-from conversation import TEXT_LIMIT, assist
+from conversation import TEXT_LIMIT, assist, clear_reply
 from talk_sessions import TalkSessions
 
 
@@ -124,5 +124,79 @@ def main():
     return int(bool(failures))
 
 
+def rehearse_listen(model_file):
+    import json
+    from pathlib import Path
+    from subprocess import check_output, run
+    from tempfile import TemporaryDirectory
+    from threading import Lock
+
+    import numpy as np
+
+    from server import SAMPLE_RATE, load_caption_model, transcribe_box
+    from talk_box import describe_delivery, listen_review
+
+    path = Path(model_file).expanduser()
+    require(path.is_file(), "Use a local Whisper model file.")
+    model = load_caption_model(str(path))
+    lock = Lock()
+    approval = "That's great."
+    with TemporaryDirectory() as folder:
+        def record(words, rate):
+            audio = Path(folder) / "rehearsal.aiff"
+            audio.unlink(missing_ok=True)
+            run(["say", "-v", "Samantha", "-r", str(rate), "-o", audio, words], check=True)
+            pcm = check_output(["ffmpeg", "-v", "error", "-i", audio, "-ac", "1", "-ar", str(SAMPLE_RATE),
+                                "-f", "s16le", "-"])
+            return transcribe_box(model, lock, pcm, analyze_delivery=True)
+
+        slower, slow_signal = record(approval, 100)
+        faster, fast_signal = record(approval, 250)
+        prior, _ = record("The demo crashed again.", 165)
+        wrap, _ = record("Let's wrap up soon.", 165)
+        indirect, _ = record("This paragraph could use another pass.", 155)
+        refusal, _ = record("Please stop.", 155)
+    require(slower.casefold() == faster.casefold() == approval.casefold(), "The recorded transcripts differ.")
+    require("crashed" in prior.casefold(), "Whisper missed the scripted context.")
+    require(assist("clarify", wrap)["draft"] == "Should I stop now or finish this part?", "Wrap-up question missing.")
+    require(assist("clarify", indirect)["draft"] == "What change would help?", "Indirect request question missing.")
+    require(clear_reply(refusal) and not assist("clarify", refusal)["draft"], "Refusal produced an extra question.")
+    silent, silence = transcribe_box(model, lock, bytes(SAMPLE_RATE * 2), analyze_delivery=True)
+    require(not silent and silence["reason"] == "low activity", "Silence produced a transcript.")
+    rng = np.random.default_rng(21)
+    quiet = (rng.normal(0, 0.001, size=35_200) * 32767).astype("<i2").tobytes()
+    noise = (rng.normal(0, 0.12, size=35_200) * 32767).astype("<i2").tobytes()
+    require(not transcribe_box(model, lock, quiet, analyze_delivery=True)[0], "Quiet noise produced a transcript.")
+    require(not transcribe_box(model, lock, noise, analyze_delivery=True)[0], "White noise produced a transcript.")
+
+    def review(label, features, context=""):
+        feedback, question = listen_review(assist("clarify", slower, context), features, context)
+        return {"source": label, "transcript": slower, "prior_transcript": context or None,
+                "summary": feedback, "question": question or None,
+                "measured_delivery": describe_delivery(features) if features else None,
+                "speech_rate_wps": features.get("words_per_second"), "pitch_span_semitones": features.get("pitch_span")}
+
+    slow = slow_signal["delivery"]
+    fast = fast_signal["delivery"]
+    require(slow["words_per_second"] < fast["words_per_second"], "The scripted delivery rates did not separate.")
+    rows = [review("Local wording only", {}), review("Local wording + slower synthesized speech", slow),
+            review("Local wording + faster synthesized speech", fast),
+            review("Local wording + transcribed prior turn", {}, prior),
+            review("Local wording + slower synthesized speech + transcribed prior turn", slow, prior)]
+    require(rows[-1]["question"] != rows[0]["question"], "The conflicting prior turn did not affect the question.")
+    print(json.dumps({"recordings": "Scripted macOS synthesized speech", "asr": "Local Whisper",
+                      "provider": "Disabled", "conditions": rows,
+                      "additional_checks": {"idiom": wrap, "indirect_request": indirect, "refusal": refusal,
+                                            "silence_and_two_noisy_clips": "No transcript"}}, indent=2, ensure_ascii=False))
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--listen-audio", metavar="MODEL_FILE", help="Run the Listen comparison using a local Whisper model.")
+    args = parser.parse_args()
+    if args.listen_audio:
+        rehearse_listen(args.listen_audio)
+    else:
+        raise SystemExit(main())

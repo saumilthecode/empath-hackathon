@@ -63,7 +63,14 @@ def demo_server(python, source, folder, *, communication_only=False):
                 process.wait()
 
 
+def open_disclosure(page, selector):
+    details = page.locator(selector)
+    if not details.evaluate("element => element.open"):
+        details.locator(":scope > summary").click()
+
+
 def start_conversation(page, usb):
+    open_disclosure(page, "#listen-operator")
     if usb:
         page.get_by_label("Sensor device").select_option(usb)
     page.get_by_role("button", name="Connect", exact=True).click()
@@ -78,15 +85,23 @@ def start_conversation(page, usb):
         return time.perf_counter()
 
 
-def verify_captions(page):
+def verify_captions(page, automatic_checkin):
     page.get_by_role("button", name="Start listening").click()
+    if automatic_checkin:
+        expect(page.locator("#pulse-notice")).to_be_hidden()
+        page.get_by_role("button", name="Request a pause").click()
+        expect(page.locator("#pulse-notice")).to_contain_text("Pause whenever you're ready.")
+        page.get_by_role("button", name="Dismiss").click()
+        expect(page.locator("#pulse-notice")).to_be_hidden()
     captions = page.get_by_role("log").locator("article")
     expect(captions.nth(0)).to_contain_text(re.compile("demo.*crash", re.I), timeout=18000)
     expect(captions.nth(1)).to_contain_text(re.compile("that.s great|that is great", re.I), timeout=18000)
     expect(page.get_by_role("heading", name="You could ask")).to_be_visible()
+    open_disclosure(page, "#listen-operator")
     page.get_by_text("Text-only comparison").click()
     expect(page.locator("#text-interpretation")).to_have_text("Possible ambiguity")
     page.get_by_role("button", name="Stop listening").click()
+    open_disclosure(page, "#listen-options")
     with page.expect_download() as export:
         page.get_by_role("button", name="Save session").click()
     report = json.loads(Path(export.value.path()).read_text())
@@ -165,12 +180,12 @@ def verify_browser(url, audio, args, folder):
         page = context.new_page()
         page.goto(url)
         calibrated = start_conversation(page, args.usb)
-        verify_captions(page)
         if calibrated:
             expect(page.locator("#pulse-notice")).to_be_visible(timeout=30000)
             print(f"Automatic invitation appeared {time.perf_counter() - calibrated:.1f}s after calibration.", flush=True)
         else:
             print("Live USB pulse records received from the connected device.", flush=True)
+        verify_captions(page, bool(calibrated))
         verify_expression(context, page, url, args.usb, folder)
         page.get_by_role("button", name="Disconnect", exact=True).click()
         expect(page.locator("#pulse-graph")).to_be_hidden()
