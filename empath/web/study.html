@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f4">
+  <title>EMpath · Listener study</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/study.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-content">
+      <a href="/" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
+      <nav class="top-links" aria-label="Workspace"><a href="/">Understand</a><a href="/express">Express</a><a href="/study" aria-current="page">Listener study</a></nav>
+    </div>
+  </header>
+  <main class="shell study-shell">
+    <section class="heading" aria-labelledby="study-title">
+      <h1 id="study-title">Listener study</h1>
+      <p>Read short conversations and choose the meaning that fits best. The captions and any available cues appear together.</p>
+    </section>
+
+    <section class="card study-card" id="setup" aria-labelledby="setup-title">
+      <h2 id="setup-title">Set up a session</h2>
+      <form id="setup-form" class="study-form">
+        <label for="pack-file">Study pack <span class="optional">Optional for practice</span></label>
+        <input id="pack-file" type="file" accept=".json,application/json">
+        <p id="pack-status" class="empty" role="status">A practice pack is available with example cues.</p>
+        <label for="participant">Anonymous participant code</label>
+        <input id="participant" type="text" required maxlength="48" placeholder="e.g. P014" autocomplete="off">
+        <label for="group">Group assigned by facilitator</label>
+        <select id="group"><option value="0">Group 1</option><option value="1">Group 2</option><option value="2">Group 3</option></select>
+        <div><button id="start-study" class="primary" type="submit">Start practice</button></div>
+      </form>
+      <p id="study-error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section class="card study-card" id="trial" hidden aria-labelledby="trial-title">
+      <div class="card-header"><h2 id="trial-title" tabindex="-1">Conversation</h2><span id="study-progress" class="empty"></span></div>
+      <div id="trial-context" class="study-context" hidden></div>
+      <p id="trial-transcript" class="trial-transcript"></p>
+      <aside id="trial-cue" class="clarification" aria-label="Caption cue" hidden>
+        <h3 id="trial-interpretation"></h3><p id="trial-explanation"></p><p id="trial-tone" hidden></p><p id="trial-suggestion" hidden></p>
+      </aside>
+      <form id="trial-form" class="study-form">
+        <fieldset><legend id="trial-question"></legend><div id="trial-answers" class="study-answers"></div></fieldset>
+        <label for="confidence">How confident are you?</label>
+        <select id="confidence" required>
+          <option value="">Choose one</option><option value="1">1 · Very unsure</option><option value="2">2 · Unsure</option><option value="3">3 · Somewhat sure</option><option value="4">4 · Sure</option><option value="5">5 · Very sure</option>
+        </select>
+        <div id="helpfulness-row" class="study-form" hidden>
+          <label for="helpfulness">How helpful was the suggested clarification? <span class="optional">Optional</span></label>
+          <select id="helpfulness"><option value="">Skip</option><option value="1">1 · Unhelpful</option><option value="2">2 · Slightly helpful</option><option value="3">3 · Moderately helpful</option><option value="4">4 · Helpful</option><option value="5">5 · Very helpful</option></select>
+        </div>
+        <div><button class="primary" type="submit">Next</button></div>
+      </form>
+    </section>
+
+    <section class="card study-card" id="complete" hidden aria-labelledby="complete-title">
+      <h2 id="complete-title" tabindex="-1">Session complete</h2>
+      <p id="study-summary" class="empty"></p>
+      <div class="card-actions"><button id="download-study" class="primary" type="button">Save responses</button><button id="new-study" class="secondary-button" type="button">New session</button></div>
+    </section>
+  </main>
+</body>
+</html>

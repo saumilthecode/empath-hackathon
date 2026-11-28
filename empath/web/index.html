@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f4">
+  <title>EMpath · Live social subtitles</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/pulse-ui.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-content">
+      <a href="/" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
+      <nav class="top-links" aria-label="Workspace"><a href="/" aria-current="page">Understand</a><a href="/express" target="_blank" rel="noopener">Express</a><a href="/study">Listener study</a></nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="heading" aria-labelledby="title">
+      <h1 id="title">Live social subtitles</h1>
+      <p>Read the conversation as it happens, with optional cues about how words were said. Speech is processed locally.</p>
+      <a class="secondary-button care-entry" href="/communicate" target="_blank" rel="noopener">Open child and caregiver demo</a>
+      <a class="secondary-button care-entry" href="/conversation">Two-way conversation</a>
+    </section>
+
+    <section class="controls" aria-label="Listening controls">
+      <button id="listen" class="primary" type="button"><span class="record-icon" aria-hidden="true"></span><span id="listen-label">Start listening</span></button>
+      <label class="input-label" for="input">Microphone <select id="input"><option value="">System default</option></select></label>
+      <label class="cue-toggle"><input id="show-cues" type="checkbox" checked> Show cues</label>
+      <button id="large-captions" class="secondary-button" type="button" aria-pressed="false">Large captions</button>
+      <button id="pulse-support" class="secondary-button" type="button">Request a pause</button>
+      <p class="status" id="status" role="status" data-state="ready">Ready</p>
+    </section>
+    <p id="error" class="error" role="alert" hidden></p>
+    <div id="pulse-notice" class="clarification express-checkin" hidden>
+      <p id="pulse-notice-text" role="status"></p>
+      <div class="card-actions checkin-actions">
+        <a id="pulse-express" class="secondary-button" href="/express" target="_blank" rel="noopener noreferrer">Open private draft</a>
+        <button id="pulse-dismiss" class="quiet" type="button">Dismiss</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <section class="transcript card" aria-labelledby="transcript-title">
+        <div class="card-header">
+          <h2 id="transcript-title">Conversation</h2>
+          <div class="card-actions"><button type="button" id="export" class="quiet" disabled>Save session</button><button type="button" id="clear" class="quiet" disabled>Clear</button></div>
+        </div>
+        <p id="empty" class="empty">Captions appear after each phrase.</p>
+        <div id="turns" class="turns" role="log" aria-label="Live captions" aria-relevant="additions" tabindex="0"></div>
+        <details class="comparison clip-controls">
+          <summary>Study recording</summary>
+          <p>With the speaker’s permission, keep the latest captioned phrase in this tab for a WAV download.</p>
+          <div class="card-actions">
+            <label class="cue-toggle"><input id="keep-clip" type="checkbox"> Keep latest audio clip</label>
+            <button type="button" id="save-clip" class="secondary-button" disabled>Save WAV</button>
+          </div>
+        </details>
+      </section>
+      <div class="side">
+      <aside class="card cue" id="cue" aria-labelledby="cue-title">
+        <div class="card-header"><h2 id="cue-title">Latest cue</h2></div>
+        <p id="cue-empty" class="empty">Cues will appear with the first caption.</p>
+        <div id="cue-content" hidden>
+          <p id="interpretation" class="interpretation"></p>
+          <dl class="cue-facts">
+            <div><dt>Literal wording</dt><dd id="literal"></dd></div>
+            <div><dt>Vocal tone</dt><dd id="tone"></dd></div>
+          </dl>
+          <p id="explanation" class="explanation"></p>
+          <div id="clarification" class="clarification" hidden>
+            <h3>Suggested clarification</h3><p id="clarification-text"></p>
+          </div>
+          <details class="comparison">
+            <summary>Text-only comparison</summary>
+            <p id="text-interpretation"></p><p id="text-explanation"></p>
+          </details>
+          <details class="comparison">
+            <summary>Measured audio cues</summary>
+            <dl class="metrics">
+              <div><dt>Pitch range</dt><dd id="pitch-range"></dd></div>
+              <div><dt>Audio level</dt><dd id="volume"></dd></div>
+              <div><dt>Speaking pace</dt><dd id="pace"></dd></div>
+              <div><dt>Caption delay</dt><dd id="caption-delay"></dd></div>
+            </dl>
+          </details>
+        </div>
+      </aside>
+      <section class="card pulse" aria-labelledby="pulse-title">
+        <div class="card-header"><h2 id="pulse-title">EMband pulse sensor</h2><button class="secondary-button" id="pulse-button" type="button" disabled>Connect</button></div>
+        <div class="card-actions pulse-device">
+          <label class="input-label" for="pulse-device">Sensor device <select id="pulse-device"><option value="">Auto-detect USB</option></select></label>
+          <button id="pulse-scan" class="quiet" type="button">Find Bluetooth</button>
+        </div>
+        <p id="pulse-status" class="empty" role="status">Ready to connect over USB.</p>
+        <p id="pulse-error" class="error" role="alert" hidden></p>
+        <canvas id="pulse-graph" aria-hidden="true" hidden></canvas>
+        <div id="pulse-detail" hidden>
+          <dl class="metrics">
+            <div><dt>Estimated pulse</dt><dd id="pulse-value">Waiting for a steady signal</dd></div>
+            <div><dt>Personal baseline</dt><dd id="pulse-baseline">Unset</dd></div>
+          </dl>
+          <div class="card-actions"><button id="pulse-calibrate" class="secondary-button" type="button" disabled>Set baseline</button></div>
+        </div>
+      </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

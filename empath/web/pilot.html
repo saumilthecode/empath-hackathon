@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f4">
+  <title>EMpath · Paired adult pilot</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/pilot.js"></script>
+  <style>
+    .pilot-card + .pilot-card { margin-top: 16px; }
+    .pilot-mode { border: 0; margin: 0 0 18px; padding: 0; }
+    .pilot-mode legend { font-weight: 650; margin-bottom: 8px; }
+    .pilot-mode .card-actions { gap: 8px 16px; }
+    .pilot-mode .cue-toggle { min-height: 36px; }
+    .pilot-mode .cue-toggle input { margin: 0; }
+    .pilot-list { display: grid; gap: 9px; margin: 12px 0; padding: 0; list-style: none; }
+    .pilot-list li { padding: 9px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+    .pilot-error { margin: 12px 0 0; }
+    #trial-entry select { max-width: 100%; }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-content">
+      <a href="/" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
+      <nav class="top-links" aria-label="Workspace"><a href="/communicate">Communicate</a><a href="/pilot" aria-current="page">Pilot</a></nav>
+    </div>
+  </header>
+  <main class="shell study-shell">
+    <section class="heading" aria-labelledby="pilot-title">
+      <h1 id="pilot-title">Paired adult pilot</h1>
+      <p>Record one completed trial at a time. Use anonymous pair codes.</p>
+    </section>
+
+    <section class="card study-card pilot-card" aria-labelledby="entry-title">
+      <fieldset class="pilot-mode">
+        <legend>Collection mode</legend>
+        <div class="card-actions">
+          <label class="cue-toggle"><input type="radio" name="pilot-mode" value="practice" checked> Practice</label>
+          <label class="cue-toggle"><input type="radio" name="pilot-mode" value="participants"> Participant collection</label>
+        </div>
+        <p id="mode-note" class="empty" role="status">Practice trials stay separate from participant collection.</p>
+      </fieldset>
+
+      <h2 id="entry-title">Add a trial</h2>
+      <form class="study-form" id="trial-entry" autocomplete="off">
+        <label for="pair_id">Anonymous pair code</label>
+        <input type="text" id="pair_id" placeholder="P014" maxlength="24" spellcheck="false" autocapitalize="characters" aria-describedby="pair-hint" required>
+        <p id="pair-hint" class="empty">Use letters and numbers. Hyphens and underscores are allowed after the first character.</p>
+
+        <label for="order">Trial order</label>
+        <select id="order" required><option value="">Choose order</option><option value="1">First trial</option><option value="2">Second trial</option></select>
+        <label for="task_id">Task</label>
+        <select id="task_id" required><option value="">Choose task</option><option value="classroom">Noisy classroom</option><option value="quiet">Quiet activity</option></select>
+        <label for="mode">Condition</label>
+        <select id="mode" required><option value="">Choose condition</option><option value="emsense">Comparison</option><option value="full">Full EMpath</option></select>
+
+        <fieldset>
+          <legend>Communication time (optional)</legend>
+          <p class="empty">Fill in the trial details, then start at the caregiver’s opening. Confirm when the student says the caregiver understood. The timer stops at three minutes.</p>
+          <p class="empty">Elapsed <output id="timer-elapsed" aria-live="off">0:00</output> of 3:00</p>
+          <div class="card-actions">
+            <button id="start-timer" class="secondary-button" type="button" disabled>Start timer</button>
+            <button id="confirm-timer" class="primary" type="button" disabled>Confirm understood</button>
+            <button id="reset-timer" class="secondary-button" type="button" disabled>Reset timer</button>
+          </div>
+          <p id="timer-status" class="empty" role="status">No timing recorded.</p>
+        </fieldset>
+
+        <label for="need_communicated">Student says they communicated their intended need</label>
+        <select id="need_communicated" required><option value="">Choose outcome</option><option value="1">Yes</option><option value="0">No</option></select>
+        <label for="need_understood">Caregiver identified the intended need</label>
+        <select id="need_understood" required><option value="">Choose outcome</option><option value="1">Yes</option><option value="0">No</option></select>
+        <label for="accommodation">Caregiver offered a matching accommodation</label>
+        <select id="accommodation" required><option value="">Choose outcome</option><option value="1">Yes</option><option value="0">No</option></select>
+        <label for="task_resolved">Both agreed on the next action and the student said it helped</label>
+        <select id="task_resolved" required><option value="">Choose outcome</option><option value="1">Yes</option><option value="0">No</option></select>
+
+        <label for="autonomy">Student rating for choice over sharing</label>
+        <select id="autonomy" required><option value="">Choose rating</option><option value="1">1 · Very little choice</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 · A lot of choice</option></select>
+        <label for="helpfulness">Student rating for how helpful the exchange felt</label>
+        <select id="helpfulness" required><option value="">Choose rating</option><option value="1">1 · Very unhelpful</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 · Very helpful</option></select>
+
+        <div><button id="add-trial" class="primary" type="button" disabled>Add practice trial</button></div>
+      </form>
+      <p id="trial-error" class="error pilot-error" role="alert" hidden></p>
+      <noscript><p class="error">Enable JavaScript to collect trials in this tab.</p></noscript>
+    </section>
+
+    <section class="card study-card pilot-card" aria-labelledby="recorded-title">
+      <h2 id="recorded-title" tabindex="-1">Practice trials</h2>
+      <p id="recorded-count" class="empty" role="status">No trials recorded.</p>
+      <ul id="trial-list" class="pilot-list"></ul>
+      <div id="download-controls" hidden>
+        <div class="card-actions">
+          <button id="download-trials" class="secondary-button" type="button" disabled>Download participant CSV</button>
+          <button id="download-timing" class="secondary-button" type="button" disabled>Download timing CSV</button>
+        </div>
+        <p class="empty">Download the files you recorded before leaving this page. Keep participant files separate from the demo package.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

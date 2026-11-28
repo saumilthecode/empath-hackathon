@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f4ed">
+  <title>EMpath | Conversation</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/conversation.css">
+  <script type="module" src="/conversation.js"></script>
+</head>
+<body>
+  <header class="site-bar wrap">
+    <a class="wordmark" id="home-link" href="/conversation"><span class="wordmark-symbol" aria-hidden="true"></span>EMpath</a>
+    <a class="choice-board" id="choice-board-link" href="/communicate">Choice board <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="wrap">
+    <div class="page-heading">
+      <div>
+        <h1 id="conversation-title" tabindex="-1">Conversation</h1>
+        <p>Find words. Check what you heard.</p>
+      </div>
+      <div class="session">
+        <p class="status" id="status" role="status" hidden></p>
+        <div class="session-actions" aria-label="Conversation controls" role="group">
+          <button type="button" class="primary" id="start">Start a conversation</button>
+          <a class="button" id="partner" target="_blank" rel="noopener noreferrer" hidden>Open partner view</a>
+          <button type="button" id="invite-companion" hidden>Invite another device</button>
+          <button type="button" id="latest-reply" hidden>Latest reply</button>
+          <button type="button" id="end" hidden>End</button>
+        </div>
+      </div>
+    </div>
+    <p class="error" id="error" role="alert" hidden></p>
+    <section class="invite-panel" id="invite-panel" aria-labelledby="invite-title" hidden>
+      <div>
+        <h2 id="invite-title" tabindex="-1">Join on another device</h2>
+        <p class="note">Scan or copy this single-use link within two minutes. Use the same trusted Wi‑Fi.</p>
+        <label class="sr-only" for="invite-link">Partner link</label>
+        <input id="invite-link" type="text" readonly autocomplete="off" spellcheck="false">
+        <div class="actions">
+          <button type="button" id="copy-invite">Copy link</button>
+          <button type="button" id="close-invite">Revoke link</button>
+        </div>
+        <p class="note" id="invite-note" role="status"></p>
+      </div>
+      <img id="invite-qr" alt="QR code for the partner link" hidden>
+    </section>
+
+    <div class="workbench">
+      <section class="workspace" aria-labelledby="work-title">
+        <header class="panel-heading">
+          <h2 id="work-title">Private workspace</h2>
+          <p class="note">Only you can see this until you share.</p>
+        </header>
+        <div class="modes" role="group" aria-label="Conversation help">
+          <button type="button" data-mode="express" aria-pressed="true">Help me say it</button>
+          <button type="button" data-mode="clarify" aria-pressed="false">Make it clearer</button>
+        </div>
+        <div class="replacement" id="source-replacement" hidden>
+          <p id="replace-prompt">Replace your current clarification with this message?</p>
+          <blockquote id="replacement-words" dir="auto"></blockquote>
+          <div class="actions" role="group" aria-labelledby="replace-prompt">
+            <button type="button" id="keep-source">Keep my work</button>
+            <button type="button" id="replace-source">Use this message</button>
+          </div>
+        </div>
+        <details id="compose" open>
+          <summary id="edit-input" hidden>Edit input</summary>
+          <label id="source-label" for="source">Your words or ideas</label>
+          <textarea id="source" rows="3" maxlength="400" placeholder="Type or add ideas below" dir="auto"></textarea>
+          <div class="symbols" id="symbols" role="group" aria-label="Add an idea"></div>
+          <div id="mic-controls" class="actions" aria-label="Mac microphone" hidden>
+            <button type="button" id="record-clip">Record on Mac</button>
+            <button type="button" id="discard-clip" hidden>Discard clip</button>
+            <p class="note" id="clip-status" role="status"></p>
+          </div>
+          <div class="actions composer-actions">
+            <button type="button" class="primary" id="assist" disabled>Suggest a draft</button>
+            <button type="button" id="use-original" disabled>Use my words</button>
+          </div>
+        </details>
+        <section class="draft-panel" id="draft-panel" aria-labelledby="draft-title" hidden>
+          <h3 id="draft-title" tabindex="-1">Review before sharing</h3>
+          <div id="review-source" hidden>
+            <p class="speaker" id="review-source-label">Original words</p>
+            <blockquote id="review-source-words" dir="auto"></blockquote>
+          </div>
+          <p class="explanation" id="explanation" role="status" hidden></p>
+          <button type="button" id="clear-review" hidden>Clear review</button>
+          <div id="draft-controls" hidden>
+            <label class="sr-only" for="draft">Edit the words you’ll send</label>
+            <textarea id="draft" rows="3" maxlength="400" dir="auto"></textarea>
+            <div class="actions">
+              <button type="button" class="primary" id="send" disabled>Share</button>
+              <button type="button" id="read">Hear draft</button>
+              <button type="button" id="discard">Clear draft</button>
+            </div>
+            <div class="draft-reply" id="draft-reply" hidden>
+              <p class="note">The shared question will include a link to the original above.</p>
+              <button type="button" id="unlink-reply">Remove reply link</button>
+            </div>
+            <audio id="read-player" controls hidden></audio>
+            <p class="note" id="send-note">Start a conversation when you’re ready to share.</p>
+          </div>
+        </section>
+      </section>
+
+      <section class="dialogue" aria-labelledby="dialogue-title">
+        <header class="panel-heading">
+          <h2 id="dialogue-title">Shared conversation</h2>
+          <p class="note">Both people see the messages shared here.</p>
+        </header>
+        <div class="empty-state" id="empty">
+          <span class="empty-symbol" aria-hidden="true"></span>
+          <p id="empty-title">No shared messages yet</p>
+          <p class="note" id="empty-hint">Start a conversation when you’re ready to share.</p>
+        </div>
+        <ol id="messages" aria-label="Messages"></ol>
+        <p class="sr-only" id="message-notice" role="status"></p>
+        <p class="sr-only" id="receipt-notice" role="status"></p>
+      </section>
+    </div>
+
+    <div class="preferences" id="preferences">
+      <details class="device">
+        <summary>Voice settings</summary>
+        <div class="actions">
+          <label for="voice-choice">Read-aloud voice</label>
+          <select id="voice-choice">
+            <option value="">Default</option>
+            <option value="af_heart">English (US)</option>
+            <option value="bf_emma">English (UK)</option>
+            <option value="ff_siwis">French voice reading English</option>
+          </select>
+        </div>
+        <p class="note">This voice is used here and on the BOX-3 paired to this view.</p>
+      </details>
+      <details class="device" id="device">
+        <summary>Use an ESP32-S3-BOX-3</summary>
+        <p class="note" id="box-status" role="status">Start a conversation to pair the BOX-3.</p>
+        <label for="box-ports" class="sr-only">BOX-3 USB port</label>
+        <div class="actions">
+          <select id="box-ports" disabled><option value="">Choose USB port</option></select>
+          <button type="button" id="box-scan" disabled>Find USB ports</button>
+          <button type="button" id="box-connect" disabled>Connect</button>
+          <button type="button" id="box-disconnect" hidden>Disconnect</button>
+          <button type="button" id="box-review" hidden>Review BOX draft</button>
+        </div>
+        <p class="note" id="box-audio" hidden>Start the full EMpath app to transcribe BOX-3 recordings.</p>
+      </details>
+    </div>
+  </main>
+</body>
+</html>

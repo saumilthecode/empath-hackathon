@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6ef">
+  <title>EMsense · Caregiver view</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/care.css">
+  <script type="module" src="/care.js"></script>
+</head>
+<body data-care-role="caregiver">
+  <header class="care-header">
+    <div class="shell care-bar">
+      <div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMsense</div>
+      <p id="connection-status" class="status" role="status" tabindex="-1">Connecting…</p>
+    </div>
+  </header>
+  <main class="shell care-shell">
+    <div class="care-heading"><h1>Caregiver view</h1></div>
+    <p id="incoming-message" class="sr-only" role="status"></p>
+    <div id="caregiver-session" class="care-layout" hidden>
+      <section class="care-panel care-projection" aria-labelledby="confirmed-title">
+        <h2 id="confirmed-title" tabindex="-1">Message from the child</h2>
+        <p id="waiting" class="care-waiting">Waiting for the child to share a message.</p>
+        <div id="confirmed" hidden>
+          <div class="care-confirmed-copy">
+            <p id="message" class="care-need" dir="auto"></p>
+            <p id="shared-preference" class="care-hint" hidden></p>
+          </div>
+          <div class="care-respond">
+            <h3>Suggested support</h3>
+            <div class="care-buttons" id="response-options"></div>
+            <details class="care-custom-response" id="reply-custom">
+              <summary>Reply in my own words</summary>
+              <label for="response-draft">Your response</label>
+              <textarea id="response-draft" maxlength="160" rows="3"></textarea>
+              <button class="secondary-button" type="button" id="send-custom" disabled>Send my response</button>
+            </details>
+            <p id="response-result" class="care-hint" role="status" tabindex="-1"></p>
+            <p id="child-feedback" class="care-feedback" role="status" hidden></p>
+          </div>
+        </div>
+      </section>
+      <div class="care-side">
+        <section class="care-panel" aria-labelledby="activity-title">
+          <h2 id="activity-title">Activity</h2>
+          <label for="context">What is happening now?</label>
+          <select id="context"></select>
+          <button type="button" id="save-context" class="secondary-button">Share activity</button>
+          <p id="activity" class="care-hint" role="status"></p>
+        </section>
+        <section class="care-note" aria-labelledby="possible-title">
+          <h2 id="possible-title">How to check in</h2>
+          <p id="checkin-suggestion"></p>
+          <p class="care-observation" id="observation" role="status" hidden></p>
+        </section>
+      </div>
+    </div>
+    <p id="care-error" class="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>

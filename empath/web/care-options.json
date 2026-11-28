@@ -1,0 +1,36 @@
+{
+  "contexts": {
+    "unknown": {"label": "Activity not shared", "prompt": "Ask one simple question and give them time."},
+    "noisy": {"label": "Noisy classroom", "prompt": "Ask if they would like a quieter space."},
+    "play": {"label": "Playtime", "prompt": "Ask whether they want to keep playing, take a break, or have water."},
+    "quiet": {"label": "Quiet activity", "prompt": "Give them time to answer or choose a symbol."}
+  },
+  "needs": {
+    "too_loud": {"label": "Too loud", "action": "quieter"},
+    "break": {"label": "Need a break", "action": "break"},
+    "water": {"label": "Want water", "action": "water"},
+    "uncomfortable": {"label": "Uncomfortable", "action": "ask"},
+    "help": {"label": "Need help", "action": "ask"},
+    "okay": {"label": "I'm okay", "action": "continue"},
+    "more_time": {"label": "More time", "action": "wait"},
+    "other": {"label": "Something else", "action": "ask"}
+  },
+  "actions": {
+    "ask": "Ask what would help",
+    "quieter": "Offer a quieter space",
+    "break": "Offer a short break",
+    "water": "Offer a drink of water",
+    "continue": "Continue and give them space",
+    "wait": "Give more time to answer"
+  },
+  "preferences": {
+    "": "No preference saved",
+    "one_question": "Ask one question at a time.",
+    "wait": "Wait while I finish answering.",
+    "show_choices": "Show me choices I can point to."
+  },
+  "feedback": {
+    "helped": "That helped",
+    "more": "I still need help"
+  }
+}

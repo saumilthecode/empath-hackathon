@@ -1,0 +1,3 @@
+openai-whisper==20250625
+pyserial==3.5
+qrcode==8.2

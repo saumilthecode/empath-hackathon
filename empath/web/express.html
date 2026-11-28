@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8f4">
+  <title>EMpath · Express yourself</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/express.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-content">
+      <a href="/" class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMpath</a>
+      <nav class="top-links" aria-label="Workspace"><a href="/">Understand</a><a href="/express" aria-current="page">Express</a><a href="/study">Listener study</a></nav>
+    </div>
+  </header>
+  <main class="shell study-shell">
+    <section class="heading" aria-labelledby="express-title">
+      <h1 id="express-title">Express yourself</h1>
+      <p>Tell the other person what you meant or what would help you keep talking.</p>
+    </section>
+
+    <div id="private-checkin" class="clarification express-checkin" hidden>
+      <p id="private-checkin-text"></p>
+      <button type="button" id="no-assistance" class="quiet">No assistance needed</button>
+    </div>
+
+    <section class="card study-card" aria-labelledby="draft-title">
+      <h2 id="draft-title">Private draft</h2>
+      <p class="empty">Only the text you choose to share appears in the partner view.</p>
+      <div class="express-phrases" id="suggestions" aria-label="Suggested phrases"></div>
+      <form id="express-form" class="study-form">
+        <label for="draft">Your message</label>
+        <textarea id="draft" rows="3" maxlength="280" placeholder="Use your own words or choose a phrase."></textarea>
+        <label for="guidance">What would help? <span class="optional">Optional, shared with your message</span></label>
+        <input id="guidance" type="text" maxlength="160" placeholder="e.g. Give me a minute before replying.">
+        <div class="card-actions">
+          <button id="share-message" class="primary" type="button" disabled>Share with partner</button>
+          <button id="save-phrase" class="secondary-button" type="button" disabled>Save as my phrase</button>
+        </div>
+      </form>
+      <p id="express-error" class="error" role="alert" hidden></p>
+      <details class="comparison" id="saved-phrases">
+        <summary>My phrases</summary>
+        <p>Phrases you save are stored in this browser. Remove any you no longer need.</p>
+        <div id="phrase-list" class="saved-list"></div>
+      </details>
+    </section>
+
+    <section class="card study-card express-partner" aria-labelledby="partner-title">
+      <h2 id="partner-title">Partner view</h2>
+      <p id="partner-status" class="empty" role="status">Set up a view on this Mac to show your message.</p>
+      <div class="card-actions">
+        <button id="start-partner" class="secondary-button" type="button">Set up partner view</button>
+        <a id="partner-link" class="secondary-button" target="_blank" rel="noopener noreferrer" hidden>Open partner view</a>
+        <button id="clear-message" class="secondary-button" type="button" hidden>Hide message</button>
+        <button id="end-partner" class="secondary-button" type="button" hidden>End sharing</button>
+      </div>
+      <p id="shared-message" class="clarification" hidden></p>
+      <p id="partner-response" class="empty" role="status" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

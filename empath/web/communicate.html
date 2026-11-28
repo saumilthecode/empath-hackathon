@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6ef">
+  <title>EMexpress · What do you need?</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/care.css">
+  <script type="module" src="/care.js"></script>
+</head>
+<body data-care-role="child">
+  <header class="care-header">
+    <div class="shell care-bar">
+      <div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> EMexpress</div>
+      <a class="care-back" href="/conversation">Two-way conversation</a>
+      <a class="care-back" id="bench-link" href="/" hidden>Captions and sensor</a>
+    </div>
+  </header>
+  <main class="shell care-shell">
+    <div class="care-heading">
+      <div>
+        <h1>What do you need?</h1>
+        <p>Choose what you want to say.</p>
+      </div>
+      <div class="care-scene">
+        <p id="activity" role="status"></p>
+        <button type="button" id="request-checkin" class="secondary-button">Request a check-in</button>
+      </div>
+    </div>
+
+    <div class="care-layout">
+      <section class="care-board" aria-labelledby="choices-title">
+        <h2 id="choices-title" class="sr-only" tabindex="-1">Message choices</h2>
+        <p id="choice-status" class="sr-only" role="status"></p>
+        <div class="choice-board" id="choices"></div>
+        <div class="own-message" id="custom-entry" hidden>
+          <label for="custom-message">Write your own message</label>
+          <textarea id="custom-message" maxlength="160" rows="3"></textarea>
+        </div>
+      </section>
+
+      <div class="care-side">
+        <section class="care-panel care-receipt" id="published" aria-labelledby="shared-title" hidden>
+          <div class="care-section-heading">
+            <h2 id="shared-title" tabindex="-1">What I shared</h2>
+            <button type="button" class="secondary-button" id="hide">Hide my message</button>
+          </div>
+          <div class="care-confirmed-copy" role="status" aria-atomic="true">
+            <p id="shared-message"></p>
+            <p id="shared-preference" class="care-hint" hidden></p>
+            <p id="shared-observation" class="care-hint" hidden></p>
+          </div>
+          <div id="caregiver-reply" class="care-reply" hidden>
+            <p id="reply" role="status"></p>
+            <div class="care-buttons" id="feedback-options"></div>
+            <p id="feedback-result" class="care-hint" role="status"></p>
+          </div>
+        </section>
+
+        <section class="care-panel care-composer" aria-labelledby="draft-title">
+          <h2 id="draft-title" tabindex="-1">Private draft</h2>
+          <p id="selection" class="care-preview" dir="auto"></p>
+          <div class="care-checkboxes" id="share-extras" hidden>
+            <label id="preference-share-label" class="cue-toggle" hidden><input id="include-preference" type="checkbox"> Include my communication preference</label>
+            <label id="observation-share-label" class="cue-toggle" hidden><input id="include-observation" type="checkbox"> Include that my pulse changed</label>
+          </div>
+          <p id="share-hint" class="care-hint"></p>
+          <div class="care-buttons">
+            <button type="button" class="primary" id="share" aria-describedby="share-hint" disabled>Share my message</button>
+            <button type="button" class="secondary-button" id="hear-draft" hidden>Hear my draft</button>
+            <button type="button" class="secondary-button" id="clear-draft" hidden>Clear draft</button>
+          </div>
+          <div class="care-session">
+            <div class="care-buttons">
+              <button type="button" class="secondary-button" id="start">Set up caregiver view</button>
+              <a id="open-caregiver" class="secondary-button" target="_blank" rel="noopener noreferrer" hidden>Open caregiver view</a>
+              <button type="button" class="secondary-button" id="pulse-toggle" hidden>Enable pulse check-ins</button>
+              <button type="button" class="secondary-button" id="end" hidden>End sharing</button>
+            </div>
+            <p id="connection-status" class="care-hint" role="status"></p>
+          </div>
+        </section>
+
+        <section id="checkin" class="care-panel care-invitation" aria-label="Private check-in" hidden>
+          <p id="checkin-text" tabindex="-1"></p>
+          <button type="button" id="dismiss-checkin" class="secondary-button">No check-in needed</button>
+        </section>
+        <p id="checkin-narration" class="sr-only" role="status"></p>
+
+        <details class="care-settings">
+          <summary>My communication preference</summary>
+          <p class="care-hint">Save a preference on this browser. You decide when to share it.</p>
+          <label for="preference">What helps you answer?</label>
+          <select id="preference"></select>
+          <button type="button" class="secondary-button" id="save-preference">Save preference</button>
+          <p id="preference-result" class="care-hint" role="status"></p>
+        </details>
+      </div>
+    </div>
+    <p id="care-error" class="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>

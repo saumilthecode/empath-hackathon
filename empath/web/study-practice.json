@@ -1,0 +1,211 @@
+{
+  "schema": "empath-study-pack",
+  "schema_version": 1,
+  "pack_id": "empath-practice-01",
+  "practice": true,
+  "model": "tiny.en",
+  "trials": [
+    {
+      "clip_id": "demo-crash",
+      "question": "Why might the reply be ambiguous?",
+      "answers": [
+        {
+          "id": "praise",
+          "text": "The problem was fixed."
+        },
+        {
+          "id": "irony",
+          "text": "The wording may be ironic or express frustration."
+        },
+        {
+          "id": "time",
+          "text": "The speaker is asking for the time."
+        }
+      ],
+      "expected_answer_id": "irony",
+      "history": [
+        "The demo crashed again."
+      ],
+      "transcript": "That's great.",
+      "text": {
+        "interpretation": "Possible ambiguity",
+        "explanation": "Positive wording followed a recent turn that mentioned a problem.",
+        "clarification": "Could you say a little more about what you mean?"
+      },
+      "multimodal": {
+        "interpretation": "Possible ambiguity",
+        "explanation": "Positive wording followed a recent turn that mentioned a problem.",
+        "clarification": "Could you say a little more about what you mean?",
+        "vocal_tone": "Varied pitch"
+      }
+    },
+    {
+      "clip_id": "signed",
+      "question": "What is the most likely meaning?",
+      "answers": [
+        {
+          "id": "pleased",
+          "text": "The speaker is pleased by the news."
+        },
+        {
+          "id": "broken",
+          "text": "The speaker thinks the demo broke."
+        },
+        {
+          "id": "waiting",
+          "text": "The speaker wants to reschedule."
+        }
+      ],
+      "expected_answer_id": "pleased",
+      "history": [
+        "We won first place."
+      ],
+      "transcript": "That's great.",
+      "text": {
+        "interpretation": "No clear mismatch",
+        "explanation": "The wording and recent turns give no clear reason to flag this.",
+        "clarification": null
+      },
+      "multimodal": {
+        "interpretation": "Possible enthusiasm",
+        "explanation": "The positive wording came with a relatively wide pitch range.",
+        "clarification": null,
+        "vocal_tone": "Varied pitch"
+      }
+    },
+    {
+      "clip_id": "meeting",
+      "question": "What would be reasonable to clarify?",
+      "answers": [
+        {
+          "id": "comfort",
+          "text": "Whether they are comfortable presenting it."
+        },
+        {
+          "id": "count",
+          "text": "How many laptops they own."
+        },
+        {
+          "id": "final",
+          "text": "Whether the meeting has already finished."
+        }
+      ],
+      "expected_answer_id": "comfort",
+      "history": [
+        "Should we show it at the meeting?"
+      ],
+      "transcript": "Sure, I guess.",
+      "text": {
+        "interpretation": "Possible ambiguity",
+        "explanation": "This short reply leaves details open.",
+        "clarification": "Could you say a little more about what you mean?"
+      },
+      "multimodal": {
+        "interpretation": "Possible ambiguity",
+        "explanation": "This short reply leaves details open.",
+        "clarification": "Could you say a little more about what you mean?",
+        "vocal_tone": "Varied pitch"
+      }
+    },
+    {
+      "clip_id": "timeline",
+      "question": "What is the speaker doing?",
+      "answers": [
+        {
+          "id": "time",
+          "text": "Giving the start time."
+        },
+        {
+          "id": "joke",
+          "text": "Making a joke about the venue."
+        },
+        {
+          "id": "refusing",
+          "text": "Refusing to attend."
+        }
+      ],
+      "expected_answer_id": "time",
+      "history": [],
+      "transcript": "The meeting starts at 2.",
+      "text": {
+        "interpretation": "No clear mismatch",
+        "explanation": "The wording and recent turns give no clear reason to flag this.",
+        "clarification": null
+      },
+      "multimodal": {
+        "interpretation": "No clear mismatch",
+        "explanation": "The wording and recent turns give no clear reason to flag this.",
+        "clarification": null,
+        "vocal_tone": "Varied pitch"
+      }
+    },
+    {
+      "clip_id": "cable",
+      "question": "Which meaning best fits the exchange?",
+      "answers": [
+        {
+          "id": "disappointed",
+          "text": "The speaker is likely disappointed."
+        },
+        {
+          "id": "won",
+          "text": "The speaker is celebrating a success."
+        },
+        {
+          "id": "ask",
+          "text": "The speaker is asking where to go."
+        }
+      ],
+      "expected_answer_id": "disappointed",
+      "history": [
+        "The new cable is broken."
+      ],
+      "transcript": "I was hoping it would work.",
+      "text": {
+        "interpretation": "No clear mismatch",
+        "explanation": "The wording and recent turns give no clear reason to flag this.",
+        "clarification": null
+      },
+      "multimodal": {
+        "interpretation": "No clear mismatch",
+        "explanation": "The wording and recent turns give no clear reason to flag this.",
+        "clarification": null,
+        "vocal_tone": "Some pitch variation"
+      }
+    },
+    {
+      "clip_id": "details",
+      "question": "What is established by the reply?",
+      "answers": [
+        {
+          "id": "openness",
+          "text": "The speaker is open to the idea."
+        },
+        {
+          "id": "confirmed",
+          "text": "A new time is definitely confirmed."
+        },
+        {
+          "id": "reject",
+          "text": "The speaker has rejected the idea."
+        }
+      ],
+      "expected_answer_id": "openness",
+      "history": [
+        "We could move the demo to the morning."
+      ],
+      "transcript": "That could work.",
+      "text": {
+        "interpretation": "No clear mismatch",
+        "explanation": "The wording and recent turns give no clear reason to flag this.",
+        "clarification": null
+      },
+      "multimodal": {
+        "interpretation": "No clear mismatch",
+        "explanation": "The wording and recent turns give no clear reason to flag this.",
+        "clarification": null,
+        "vocal_tone": "Varied pitch"
+      }
+    }
+  ]
+}

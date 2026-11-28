@@ -1,0 +1,5 @@
+[mcp_servers.wokwi]
+enabled = false
+command = '/Users/saumil/.local/bin/wokwi-cli'
+args = ['mcp', '--quiet', '/Users/saumil/what-the-hack']
+env_vars = ['WOKWI_CLI_TOKEN']

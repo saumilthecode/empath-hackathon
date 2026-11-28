@@ -1,0 +1,12 @@
+name: ESP32-S3 UART and LED
+version: 1
+steps:
+  - wait-serial: 'WTH READY'
+  - write-serial: '?'
+  - wait-serial: 'WTH PONG'
+  - write-serial: '1'
+  - wait-serial: 'WTH LED ON'
+  - expect-pin: { part-id: esp, name: '4', value: 1 }
+  - write-serial: '0'
+  - wait-serial: 'WTH LED OFF'
+  - expect-pin: { part-id: esp, name: '4', value: 0 }
