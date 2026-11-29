@@ -16,6 +16,16 @@ def words(text):
     return re.findall(r"[a-z]+(?:'[a-z]+)?", text.lower().replace("’", "'"))
 
 
+def pitch_label(span):
+    if span is None:
+        return None
+    if span < 2.5:
+        return "Even pitch"
+    if span >= 5:
+        return "Varied pitch"
+    return "Some pitch variation"
+
+
 def literal_sentiment(text, *, negative_words=NEGATIVE):
     tokens = words(text)
     scores = []
@@ -102,9 +112,7 @@ def analyze_cues(transcript, samples, history):
     elif short_reply:
         text_only = {"interpretation": "Possible ambiguity", "explanation": "This short reply leaves details open."}
 
-    tone = "Pitch unclear"
-    if span is not None:
-        tone = "Even pitch" if span < 2.5 else "Varied pitch" if span >= 5 else "Some pitch variation"
+    tone = pitch_label(span) or "Pitch unclear"
 
     interpretation = text_only["interpretation"]
     explanation = text_only["explanation"]

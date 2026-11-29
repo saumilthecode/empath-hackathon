@@ -704,7 +704,7 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--model", default="tiny.en", choices=("tiny.en", "base.en", "small.en"))
     parser.add_argument("--printer-demo", action="store_true",
-                        help="Allow wording variations in the first clip of the scripted printer exchange.")
+                        help="Use the scripted printer reply for repeat takes during recording.")
     parser.add_argument("--communication-only", action="store_true", help="Start without captions, a model or the sensor.")
     parser.add_argument("--companion-bind", type=companion_address, help="Enable partner devices on one private IPv4 interface.")
     parser.add_argument("--companion-port", type=int, default=8791, help="Partner-device HTTP port.")

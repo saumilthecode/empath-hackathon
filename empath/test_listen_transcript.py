@@ -94,17 +94,32 @@ class ListenTranscriptTest(unittest.TestCase):
         self.assertEqual(packet["draft"], "Does that work for you?")
         self.assertEqual(packet["feedback_source"], "local")
 
-    def test_printer_rehearsal_accepts_the_context_seen_by_the_generic_fallback(self):
-        for printer_demo, tone in ((False, "Tone unclear"), (True, "Possible sarcasm")):
+    def test_printer_rehearsal_keeps_the_scripted_tone_on_repeat_takes(self):
+        for printer_demo, tone in ((False, "Possibly neutral"), (True, "Possible sarcasm")):
             with self.subTest(printer_demo=printer_demo):
                 self.pair_box(printer_demo=printer_demo)
                 self.box.configure_listen(self.box.token, enabled=False)
                 self.audio(1, "That's wonderful.", {})
-                self.assertEqual(self.box.draft["tone_label"], "Tone unclear")
-                self.audio(2, "So the printer crashed again. Now our assignment is gone.", {})
-                self.audio(3, "That's wonderful.", {})
                 self.assertEqual(self.box.draft["tone_label"], tone)
-                self.assertEqual(self.box.draft["text"], "Does that work for you?")
+                self.audio(2, "So the printer crashed again. Now our assignment is gone.", {})
+                for capture_id in range(3, 9):
+                    self.audio(capture_id, "That's wonderful.", {})
+                    self.assertEqual(self.box.draft["tone_label"], tone)
+                    if printer_demo:
+                        self.assertEqual(self.box.draft["text"], "Does that work for you?")
+                        self.assertIn("scripted", self.box.draft["feedback"])
+
+    def test_listen_shows_a_delivery_label_when_the_tone_is_uncertain(self):
+        self.box.configure_listen(self.box.token, enabled=False)
+        for capture_id, (features, expected) in enumerate((
+            ({}, "Possibly neutral"),
+            ({"pitch_span": 1.2}, "Even pitch"),
+            ({"pitch_span": 3.6}, "Some pitch variation"),
+            ({"pitch_span": 6.2}, "Varied pitch"),
+        ), 1):
+            with self.subTest(features=features):
+                self.audio(capture_id, "The door is open.", features)
+                self.assertEqual(self.bridge.send_state.call_args.args[0]["listen_tone"], expected)
 
     def test_context_first_keeps_delivery_visible_but_excludes_it_from_both_semantic_paths(self):
         features = {"pitch_span": 1.2, "words_per_second": 1.8}

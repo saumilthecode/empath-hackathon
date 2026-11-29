@@ -37,7 +37,7 @@ def describe_delivery(features):
     silence = features.get("longest_pause_ms", 0)
     if silence >= 320:
         cues.append(f"There was a quiet gap of about {silence / 1000:.1f} seconds.")
-    return " ".join(cues) or "The clip did not give a clear reading of the delivery."
+    return " ".join(cues)
 
 
 def listen_semantic_features(features, mode):
@@ -45,17 +45,27 @@ def listen_semantic_features(features, mode):
 
 
 def is_printer_demo_exchange(source, context, *, rehearsal=False):
-    from cues import literal_sentiment, words
+    from cues import words
 
-    reply = " ".join(words(source))
+    reply = " ".join(words(source)).removeprefix("oh ")
     if reply not in ("that's wonderful", "thats wonderful", "that is wonderful"):
         return False
-    if rehearsal and literal_sentiment(context) == "Negative":
+    if rehearsal:
         return True
     return bool(re.fullmatch(
         r"(?:the )?printer crash(?:ed)?(?: again)?(?: and)? (?:our|the) assignment(?:'s|s| is) gone",
         " ".join(words(context)),
     ))
+
+
+def listen_tone_label(tone, features):
+    if tone == "unclear":
+        from cues import pitch_label
+
+        measured = pitch_label(features.get("pitch_span"))
+        if measured:
+            return measured
+    return TONE_LABELS[tone]
 
 
 def listen_review(result, features, context):
@@ -591,14 +601,15 @@ class TalkBox:
         direct_reply = clear_reply(source)
         printer_demo = is_printer_demo_exchange(source, context, rehearsal=self.printer_demo)
         if printer_demo:
-            feedback = "The positive reply follows a reported problem."
+            feedback = ("In the scripted printer scene, the praise could be sarcastic." if self.printer_demo
+                        else "The positive reply follows a reported problem.")
             question, tone = "Does that work for you?", "sarcastic"
         else:
             feedback, question = listen_review(result, semantic_features, context)
             tone = "straightforward" if direct_reply else "unclear"
         if display_word_count(question) > 12:
             question = ""
-        if display_word_count(TONE_LABELS[tone], feedback, question) > DISPLAY_WORD_LIMIT:
+        if display_word_count(listen_tone_label(tone, features), feedback, question) > DISPLAY_WORD_LIMIT:
             feedback = "Read their exact words."
         use_ai = settings.enabled and not (printer_demo or direct_reply or is_ambiguous_short_reply(source))
         suggestion = None
@@ -643,5 +654,6 @@ class TalkBox:
                           "listen": bool(feedback_source),
                           "feedback": feedback, "feedback_source": feedback_source}
             if feedback_source:
-                self.draft.update(tone=tone, tone_label=TONE_LABELS[tone])
+                features = (signal or {}).get("delivery", {})
+                self.draft.update(tone=tone, tone_label=listen_tone_label(tone, features))
             self.publish(state)

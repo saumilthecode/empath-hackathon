@@ -37,7 +37,7 @@ TONE_LABELS = {
     "urgent": "Possibly urgent",
     "frustrated": "Possible frustration",
     "serious": "Possibly serious",
-    "unclear": "Tone unclear",
+    "unclear": "Possibly neutral",
 }
 WORDS = re.compile(r"[^\W_]+(?:['’][^\W_]+)*")
 IRONIC_WORDING = re.compile(r"\b(?:yeah right|as if|just what we needed)\b")
