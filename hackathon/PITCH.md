@@ -20,11 +20,11 @@ Use two consenting adult teammates to play the student and teacher. Introduce th
 | 0:20–0:40 | 2 · A classroom, two questions | The teacher says, “Let’s wrap up soon.” The student wants a finish time and a quieter place to work. |
 | 0:40–0:55 | 3 · One turtle, two tools | Point out Listen and Quick Words. Hold up the physical unit alongside the labeled plush design reference. |
 | 0:55–1:38 | 4 · Listen | The student taps **Listen**, the teacher repeats the line, and the student taps **Done**. Review the question. Ask it aloud and have the teacher confirm, “You have two minutes.” |
-| 1:38–1:50 | 5 · How Listen works | “Whisper transcribes the clip on the Mac. We measure how the words were delivered. The result gives the student one question to ask and keeps the original words.” |
+| 1:38–1:50 | 5 · Listen on the turtle | “The Mac transcribes the turtle’s short clip and measures delivery. Browser Listen gives live captions and local cues.” |
 | 1:50–3:15 | 6 · Quick Words and caregiver view | Teacher shares **Noisy classroom**. Show the caregiver window waiting. Tap **Quick Words → Too loud** on the BOX‑3. Open **All Words** if needed. After the phrase plays, choose **Share to Mac → Share**. The teacher offers a quieter place. The student chooses **Hear reply**, then **That helped**. End sharing. |
 | 3:15–3:55 | 7 · Same pulse, different response | “Both scenes replay a rise from 70 to 100 BPM. This is synthetic data. In the classroom example, the tree offers a private check-in. During active play, it leaves the board alone. The student can always ask for help.” |
 | 3:55–4:12 | 8 · What changes | Point out one difference from a caption or a sensor alert. The student gets a question they can ask or a check-in they control. |
-| 4:12–4:45 | 9 · What we tested | “One Mac runs both views and the sensor-free browser fallback. Our median was 397 ms from Share to the caregiver screen across 20 scripted exchanges. Next we’ll check fit and ask adult pairs whether they understood the message and felt in control.” |
+| 4:12–4:45 | 9 · Where it can run | “Today we have one BOX‑3 turtle and a Mac, with a browser fallback that works without the turtle. Our median was 397 ms from Share to the caregiver screen across 20 scripted exchanges. Phones, watches, other toys and AAC devices are future ports. Next we’ll check fit and how useful the exchange is.” |
 | 4:45–5:00 | 10 · Back to the classroom | Repeat the student’s question about a quieter place and thank the judges. Open the two-minute Q&A. |
 
 **Time cuts.** If Listen is still processing at 1:30, cancel and use slide 4. Begin the caregiver exchange by 1:50. If the physical handoff stalls for ten seconds, use **Check in → Choose a message** in the browser. If projection or the app fails, narrate the [25-second recorded rehearsal](empath-demo-backup.mp4) or use slide 6. Reach the synthetic comparison on slide 7 by 3:15.
@@ -37,7 +37,7 @@ Use the same ten slides. Spend 0:00–1:00 on slides 1–3, 1:00–3:00 on Liste
 
 ### Turtle speech and sensor comparison
 
-1. Use the [Listen rehearsal command](SUTD-HANDOFF.md#evidence) before the talk. Both generated deliveries produced the same transcript, “That’s great.” Show how the measured pace changes and how adding the transcribed prior setback changes the suggested question. Use **Ask aloud** in the live classroom exchange to put the question to the speaker.
+1. Use the [controlled Listen comparison](LISTEN-ABLATION.md) before the talk. Follow one exact transcript across the four input configurations. “Okay” received a more specific question with the hall-practice offer in context. Adding acoustic measurements kept the local meaning and question the same. Use **Ask aloud** in the live classroom exchange to put the question to the speaker.
 2. Keep the pulse row’s **Synthetic replay** label visible in **Check-in diagnostics**. With **Noisy classroom** selected, introduce sound near the still turtle and show the private invitation. Then make the room quiet, switch the caregiver activity to **Playtime**, and gently move the turtle. Compare the decision at the same pulse with live sound and motion. Use the labeled presets for a controlled version. [Live demo sequence](DEMO.md#live-turtle-with-pulse-replay)
 3. Use **Quick words → Too loud** on the turtle. Let it speak the selected phrase. For the caregiver handoff, choose **Share to Mac**, confirm, and have the caregiver offer a quieter place. The student can hear the reply and give feedback on the turtle. [Turtle assembly and test](../hardware/plush-turtle/README.md)
 
@@ -58,7 +58,11 @@ TD Snap already offers symbol-based AAC and text-to-speech. Apple Watch can noti
 
 **What does Listen send off the Mac?**
 
-Raw audio and Whisper transcription run locally. If the team enables a configured LLM provider, the transcript, acoustic measurements and available context can leave the Mac. Context can include up to four recent Listen turns, a caregiver reply, activity and preference. Use the displayed source label. Provider rejection or timeout falls back to local rules. A suggestion about tone is tentative. Ask the speaker to clarify.
+Browser Listen uses local Whisper and cue rules for live captions. Turtle Listen records a deliberate clip and extracts richer delivery measurements on the Mac. An enabled LLM provider can receive the transcript, acoustic measurements and recent context. Context can include up to four recent Listen turns, a caregiver reply, activity and preference. Raw audio stays local. Provider rejection or timeout uses local rules. A suggestion about tone is tentative.
+
+**Does acoustic information improve the interpretation?**
+
+The local comparison kept each Whisper transcript fixed across nine scripted cases. Acoustics changed none of the 18 matched meaning and question comparisons. In one GPT‑6.2 Sol pass, context alone scored 16/18 for clarification, and adding acoustics brought it to 11/18. For example, adding acoustics led the model to treat an undecided “Okay” as agreement. These are engineering results from scripted examples. [Results and reproduction](LISTEN-ABLATION.md)
 
 **Where does the adaptive word board learn its suggestions?**
 
@@ -78,6 +82,10 @@ In a paired adult pilot, counterbalance the order of two communication tasks. As
 
 **Which hardware is on the table?**  
 The turtle’s ESP32‑S3‑BOX‑3 supplies the touchscreen, microphone and speaker. A PulseSensor.com optical sensor connects to G9 on its Bread dock. One data cable links the BOX‑3 to the Mac. The spare DevKit is available for the optional joystick.
+
+**How could this work on other devices?**
+
+The Mac hosts processing and the communication session. The BOX‑3 is the current hardware interface, and the sensor-free browser path already runs the same phrase selection, confirmation and caregiver exchange. Smartphones, smartwatches, other assistive toys and dedicated AAC devices are future ports. Each needs input and output adapted to its form.
 
 **How does this fit the challenge?**  
 The Human Intelligence prompt asks for technology that improves everyday life and bridges communication gaps. This demo focuses on a common home or school interaction with a concrete test of whether the need was understood and acted on. The rubric headings and point values were supplied in the project conversation. The organizer’s current submission and pre-existing-work rules still need confirmation. [Source conversation](https://chatgpt.com/c/6b0971ec-6c20-83ec-9bda-cdac2b9c91c3)

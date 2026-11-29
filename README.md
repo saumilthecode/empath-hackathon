@@ -19,13 +19,18 @@ The wearer can keep the check-in private and choose whether to share that a chan
 
 | Area | Demo capability |
 | --- | --- |
-| Listen review | With the BOX-3, review the original transcript, a suggested question and measured delivery. The local suggestion is available offline. The Mac Listen page also supports captions and a text-only comparison in the operator tools. |
+| Turtle Listen | Record a short clip on the BOX-3 and review the original transcript, measured delivery and a suggested question. The Mac runs local Whisper. An enabled provider can use richer acoustic features and recent context. Local suggestions work offline. |
+| Browser Listen | The Mac microphone powers live captions and local rules for wording, context and delivery cues. Operator tools include a text-only comparison. |
 | Quick Words board | Choose a symbol, type, or make a private editable draft from an intentional recording. The full board has a fixed order. Choose whether to share a communication preference with a message. |
 | Caregiver view | Share an activity with the wearer, see their confirmed request after **Share**, offer an accommodation and hear whether it helped. Two browser windows on the same Mac support the demo. |
 | ESP32‑S3‑BOX‑3 | The touchscreen offers quick words, private review, sharing, and optional read-aloud. Short recordings are processed on the Mac. Touch, sharing, playback, and one short microphone capture passed physical bench checks. [BOX‑3 setup](firmware/box3_conversation/README.md) |
 | USB joystick | The spare ESP32‑S3 DevKit acts as a keyboard. Moving the stick changes focus, and pressing the centered stick selects. The tested wiring uses GPIO2 for Y. [Joystick wiring and firmware](firmware/joystick_navigation/README.md) |
 
 The IKEA BLÅVINGAD turtle is the planned mount for the BOX‑3 in its original case. The touchscreen, mic, speaker and data cable need to stay clear. The joystick remains a separate optional input. [Plush turtle build plan](hardware/plush-turtle/README.md)
+
+## Device roadmap
+
+The BOX‑3 turtle is the current hardware interface. The Mac hosts speech processing and the communication session. Its sensor-free browser fallback demonstrates running the communication workflow without the turtle. Smartphones, smartwatches, other assistive toys and dedicated AAC devices are future targets for the same workflow. Each needs its own interface and input, audio or sensor integration.
 
 ## Run the demo
 
@@ -52,6 +57,8 @@ The [SUTD handoff](hackathon/SUTD-HANDOFF.md) lists the verified software checks
 3. Save a style under **My communication preference**. The AI uses that style, the current transcript, up to four recent Listen turns, the latest caregiver reply and shared activity when present, and the measured acoustic features. The provider receives no PCM or pulse data. Provider errors, timeouts and rejected responses use a local suggestion.
 
 Listen measures F0 mean, spread and slope, RMS, speaking rate, pauses, 13 MFCC summaries, spectral flux, and local jitter and shimmer from usable voiced sections. Praat-based jitter and shimmer measurements are optional in the offline recovery runtime. [Praat jitter](https://praat.org/manual/Voice_2__Jitter.html) · [Praat shimmer](https://praat.org/manual/Voice_3__Shimmer.html)
+
+The four-condition comparison reports what happened when context and measured acoustics were added to the same transcript. It covers local rules and the optional provider. [Listen comparison](hackathon/LISTEN-ABLATION.md)
 
 The turtle puts the clarification question first. Swipe for the transcript, delivery notes and any tentative tone suggestion. The review labels whether it used AI, a local suggestion or a fallback. The tone label, AI suggestion and question together fit within 30 words. Treat a possible reading as something to check with the speaker.
 

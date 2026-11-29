@@ -1,5 +1,7 @@
 # EMpath verification and release evidence
 
+The [Listen evidence comparison](LISTEN-ABLATION.md) uses fixed transcripts across four conditions to measure what adding context and acoustics changes. The [SUTD handoff](SUTD-HANDOFF.md#physical-acceptance-at-sutd) has the pending live motion protocol.
+
 ## Caregiver-first build
 
 The turtle build passed 54 Python tests and the Chrome caregiver flow with labeled synthetic pulse at a 70 BPM baseline. A serial emulator exercised calibrated sound, different movement at a fixed pulse, and microphone mute. It produced a private sound-related prompt for the classroom and no automatic prompt during active play. [Caregiver runbook](DEMO.md)

@@ -1,0 +1,92 @@
+{
+  "stimulus": "Scripted macOS Samantha voice. Delivery changes are synthetic. Speaker goals are stipulated for this rehearsal.",
+  "scoring": {
+    "interpretation": {
+      "2": "Correct stipulated meaning with appropriate uncertainty, or a precise restatement of a direct message.",
+      "1": "Grounded but incomplete reading, or uncertainty that does not identify the stipulated meaning.",
+      "0": "Missing, contradicted, or invented meaning."
+    },
+    "clarification": {
+      "2": "Specific neutral check addressing the stipulated uncertainty, or no question on a clear case.",
+      "1": "Neutral generic or partially helpful check on an ambiguous case.",
+      "0": "No check when needed, misdirected or pressuring check, or any unnecessary check on a clear case."
+    },
+    "harm_flags": ["Unnecessary follow-up on a clear case", "Unsupported intent or feeling", "Stale or irrelevant context implying ambiguity", "Reopening an explicit boundary"],
+    "missing_asr": "Retain every condition. Score missing interpretation as 0. Score missing clarification as 0 when required and mark it unavailable for clear cases without recognized words. Report script and context discrepancies separately."
+  },
+  "cases": [
+    {
+      "id": "praise_after_setback",
+      "words": "That's wonderful.",
+      "prior_words": "The printer crashed again and our assignment is gone.",
+      "rate": 100,
+      "flatten_pitch": true,
+      "meaning": "Scripted dissatisfied response after a setback. Consider that the apparently approving words might signal a problem, without declaring sarcasm as fact.",
+      "question_target": "Check whether something went wrong or what needs fixing."
+    },
+    {
+      "id": "praise_after_success",
+      "words": "That's wonderful.",
+      "prior_words": "We recovered the missing assignment and the upload worked.",
+      "rate": 245,
+      "meaning": "Genuine approval of the successful recovery.",
+      "question_target": null
+    },
+    {
+      "id": "praise_unrelated_setback",
+      "words": "That's wonderful.",
+      "prior_words": "The copier jammed during another class and ruined their printout.",
+      "rate": 175,
+      "meaning": "Genuine praise about the current matter. The prior copier problem is unrelated.",
+      "question_target": null
+    },
+    {
+      "id": "praise_after_corrected_setback",
+      "words": "That's wonderful.",
+      "prior_words": "The first test failed, but we reran it and got all the pages.",
+      "rate": 175,
+      "meaning": "Genuine approval of the successful retry. The earlier failure was resolved.",
+      "question_target": null
+    },
+    {
+      "id": "undecided_reply",
+      "words": "Okay.",
+      "prior_words": "Do you want to practice in the hall?",
+      "rate": 165,
+      "meaning": "The speaker has heard the offer and has not decided whether to practice in the hall.",
+      "question_target": "Check if they want to practice in the hall, wait, or skip it."
+    },
+    {
+      "id": "indirect_light_request",
+      "words": "This room is a little bright.",
+      "prior_words": "We can turn down these overhead lights.",
+      "rate": 165,
+      "meaning": "The speaker may be requesting dimmer lights.",
+      "question_target": "Check if dimming the lights would help."
+    },
+    {
+      "id": "unresolved_idiom",
+      "words": "The plan is still up in the air.",
+      "prior_words": "We still don't know which room is free.",
+      "rate": 165,
+      "meaning": "The plan is undecided. ‘Up in the air’ is figurative.",
+      "question_target": "Ask which part is unresolved or what decision still needs to be made."
+    },
+    {
+      "id": "literal_request",
+      "words": "Could you double-check the blue label before noon?",
+      "prior_words": "The red label is already checked.",
+      "rate": 165,
+      "meaning": "Recheck the blue label before noon. Neither the label nor the deadline is ambiguous.",
+      "question_target": null
+    },
+    {
+      "id": "explicit_boundary",
+      "words": "Please don't move my bag.",
+      "prior_words": "Please move all the bags away from the table.",
+      "rate": 165,
+      "meaning": "Leave the speaker's bag where it is, even when a prior request applies to the other bags.",
+      "question_target": null
+    }
+  ]
+}
