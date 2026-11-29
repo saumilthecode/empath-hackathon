@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 import wave
 
-from conversation import assist, clear_reply
+from conversation import assist, clear_reply, is_ambiguous_short_reply
 from cues import words
 from server import SAMPLE_RATE, load_caption_model, transcribe_box
 from talk_box import ACOUSTIC_ENHANCED, CONTEXT_FIRST, describe_delivery, listen_review, listen_semantic_features
@@ -120,8 +120,8 @@ def hosted_run(path):
         for condition in row["conditions"].values():
             evidence = condition["evidence"]
             transcript = evidence["transcript"]
-            if not transcript or clear_reply(transcript):
-                condition["hosted"] = {"source": "Skipped: ASR empty" if not transcript else "Skipped: direct reply"}
+            if not transcript or clear_reply(transcript) or is_ambiguous_short_reply(transcript):
+                condition["hosted"] = {"source": "Skipped: ASR empty" if not transcript else "Skipped: local reply rule"}
                 continue
             prior = evidence["prior_transcript"]
             answer = request_feedback(settings, transcript=transcript, features=evidence["features"],

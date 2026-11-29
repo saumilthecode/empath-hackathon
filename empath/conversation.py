@@ -43,6 +43,7 @@ _REFERENCE = re.compile(r"\b(?:over there|that one|the other one|the usual|the n
 _VAGUE_REQUEST = re.compile(r"\b(?:make it better|tighten it up|tidy up a bit|do better|"
                            r"fix it up|keep it short)\b")
 _QUOTATION = re.compile(r'''"[^"\r\n]*"|“[^”\r\n]*”|(?<!\w)'.*?'(?!\w)|(?<!\w)‘.*?’(?!\w)''')
+_AMBIGUOUS_SHORT_REPLIES = frozenset(("fine", "okay", "ok", "sure", "maybe", "i guess"))
 
 _CLEAR_REPLIES = {
     "no": "The speaker said no.",
@@ -127,6 +128,10 @@ def clear_reply(source):
     return bool(_direct_reply(_normalize(source)))
 
 
+def is_ambiguous_short_reply(source):
+    return _normalize(source).rstrip(".!").strip() in _AMBIGUOUS_SHORT_REPLIES
+
+
 def _clarify(source, context):
     text = _normalize(source)
     phrase = text.rstrip(".!").strip()
@@ -160,11 +165,11 @@ def _clarify(source, context):
     if indirect:
         observation, request, question = indirect
         return f"The speaker could be {observation} or {request}.", question
-    if phrase in ("fine", "okay", "ok", "sure", "maybe", "i guess"):
+    if phrase in _AMBIGUOUS_SHORT_REPLIES:
         if _OFFER.match(_normalize(context)) and context.strip().endswith("?"):
             return ("This short reply leaves the answer to the offer open.",
                     "Would you like to go ahead, wait, or skip it?")
-        return "This short reply may leave the next step open.", "What would you like to happen next?"
+        return "This short reply may leave the next step open.", ""
     if _REFERENCE.search(spoken):
         return ("The wording refers to something that may be clearer in person.",
                 "Can you show me exactly what you mean?")

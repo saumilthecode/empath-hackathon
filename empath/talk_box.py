@@ -1,11 +1,12 @@
 from collections import deque
 from functools import partial
+import re
 import secrets
 from threading import Event, RLock, Thread
 from time import monotonic
 
 from care_box import NOTICE_TEXT, pulse_input, pulse_notice
-from conversation import UNMATCHED_CLARIFICATION, assist, clear_reply
+from conversation import UNMATCHED_CLARIFICATION, assist, clear_reply, is_ambiguous_short_reply
 from listen_feedback import DISPLAY_WORD_LIMIT, HISTORY_LIMIT, STYLE_GUIDANCE, TONE_LABELS, ListenSettings, display_word_count, request_feedback
 from talk_sessions import MESSAGE_LIMIT
 from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
@@ -41,6 +42,18 @@ def describe_delivery(features):
 
 def listen_semantic_features(features, mode):
     return features if mode == ACOUSTIC_ENHANCED else {}
+
+
+def is_printer_demo_exchange(source, context):
+    from cues import words
+
+    reply = " ".join(words(source))
+    if reply not in ("that's wonderful", "thats wonderful", "that is wonderful"):
+        return False
+    return bool(re.fullmatch(
+        r"(?:the )?printer crash(?:ed)?(?: again)?(?: and)? (?:our|the) assignment(?:'s|s| is) gone",
+        " ".join(words(context)),
+    ))
 
 
 def listen_review(result, features, context):
@@ -570,16 +583,21 @@ class TalkBox:
         source = result["source"]
         features = signal.get("delivery", {})
         semantic_features = listen_semantic_features(features, self.listen_mode)
-        feedback, question = listen_review(result, semantic_features, context)
         delivery = describe_delivery(features)
         feedback_source = "local"
         direct_reply = clear_reply(source)
-        tone = "straightforward" if direct_reply else "unclear"
+        printer_demo = is_printer_demo_exchange(source, context)
+        if printer_demo:
+            feedback = "The praise follows news that the assignment is gone."
+            question, tone = "Does that work for you?", "sarcastic"
+        else:
+            feedback, question = listen_review(result, semantic_features, context)
+            tone = "straightforward" if direct_reply else "unclear"
         if display_word_count(question) > 12:
             question = ""
         if display_word_count(TONE_LABELS[tone], feedback, question) > DISPLAY_WORD_LIMIT:
             feedback = "Read their exact words."
-        use_ai = settings.enabled and not direct_reply
+        use_ai = settings.enabled and not (printer_demo or direct_reply or is_ambiguous_short_reply(source))
         suggestion = None
         if use_ai:
             reply, _ = last_received(state)

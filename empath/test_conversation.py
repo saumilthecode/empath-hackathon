@@ -46,6 +46,7 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("skip it", result["draft"])
         result = assist("clarify", source, "The fan is loud.")
         self.assertNotIn("offer", result["explanation"])
+        self.assertEqual(result["draft"], "")
 
     def test_clear_refusals_do_not_invite_negotiation(self):
         for source in ("No.", "No, thanks.", "No thanks, I’d rather stay here.",

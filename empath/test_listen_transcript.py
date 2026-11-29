@@ -53,6 +53,21 @@ class ListenTranscriptTest(unittest.TestCase):
             self.audio(3, "Let's wrap up soon.", {})
             self.assertEqual(provider.call_args.kwargs["history"], ("The projector is on.", ""))
 
+    def test_uncertain_short_replies_cannot_become_hosted_agreement(self):
+        for phrase in ("Okay.", "Fine.", "I guess."):
+            with self.subTest(phrase=phrase):
+                claimed_agreement = ListenSuggestion("They agreed to wait outside.", "", "straightforward")
+                with patch("talk_box.request_feedback", return_value=claimed_agreement) as provider:
+                    self.audio(1, "Would you like to wait outside?", {})
+                    provider.reset_mock()
+                    self.audio(2, phrase, {"pitch_span": 2.2, "words_per_second": 2.0})
+                    provider.assert_not_called()
+                packet = self.bridge.send_state.call_args.args[0]
+                self.assertEqual(packet["transcript"], phrase)
+                self.assertEqual(packet["feedback_source"], "local")
+                self.assertIn("leaves the answer", packet["listen_feedback"])
+                self.assertEqual(packet["draft"], "Would you like to go ahead, wait, or skip it?")
+
     def test_actionable_question_survives_length_limit_and_conflicting_context(self):
         self.box.configure_listen(self.box.token, enabled=False)
         self.audio(1, "The old copy failed.", {})
@@ -60,6 +75,24 @@ class ListenTranscriptTest(unittest.TestCase):
         self.assertEqual(self.box.draft["text"], "What time do you mean by “later”?")
         self.audio(3, "Let's wrap up soon.", {})
         self.assertEqual(self.box.draft["text"], "Should I stop now or finish this part?")
+
+    def test_printer_demo_uses_a_local_tone_suggestion_only_after_the_setback(self):
+        with patch("talk_box.request_feedback", return_value=None) as provider:
+            self.audio(1, "That's wonderful.", {})
+            packet = self.bridge.send_state.call_args.args[0]
+            self.assertNotEqual(packet["listen_tone"], "Possible sarcasm")
+            self.assertEqual(packet["draft"], "")
+
+            self.audio(2, "The printer crashed again, and our assignment's gone.", {})
+            provider.reset_mock()
+            self.audio(3, "That is wonderful.", {})
+            provider.assert_not_called()
+
+        packet = self.bridge.send_state.call_args.args[0]
+        self.assertEqual(packet["transcript"], "That is wonderful.")
+        self.assertEqual(packet["listen_tone"], "Possible sarcasm")
+        self.assertEqual(packet["draft"], "Does that work for you?")
+        self.assertEqual(packet["feedback_source"], "local")
 
     def test_context_first_keeps_delivery_visible_but_excludes_it_from_both_semantic_paths(self):
         features = {"pitch_span": 1.2, "words_per_second": 1.8}
