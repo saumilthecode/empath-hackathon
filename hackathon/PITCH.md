@@ -60,7 +60,7 @@ TD Snap already offers symbol-based AAC and text-to-speech. Apple Watch can noti
 
 **What does Listen send off the Mac?**
 
-Browser Listen uses local Whisper and cue rules for live captions. Turtle Listen records a deliberate clip and extracts richer delivery measurements on the Mac. An enabled LLM provider can receive the transcript, acoustic measurements and recent context. Context can include up to four recent Listen turns, a caregiver reply, activity and preference. Raw audio stays local. Provider rejection or timeout uses local rules. A suggestion about tone is tentative.
+Browser Listen uses local Whisper and cue rules for live captions. Turtle Listen records a deliberate clip and extracts richer delivery measurements on the Mac. An enabled LLM provider can receive the transcript and available context, including up to four recent Listen turns, a caregiver reply, activity and preference. The optional acoustic-enhanced mode also sends delivery measurements. Raw audio stays local. Provider rejection or timeout uses local rules. A suggestion about tone is tentative.
 
 **Does acoustic information improve the interpretation?**
 

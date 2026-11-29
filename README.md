@@ -32,7 +32,7 @@ EMsense uses live readings and explicit check-in rules. Operator tools show the 
 
 ## Optional Listen settings
 
-On a paired turtle, **Listen provider settings** accepts a compatible endpoint and model. Enable it at startup with `EMPATH_LLM_ENABLED=1`. The OpenAI default reads the key from `OPENAI_API_KEY` or the ignored `api` entry in `.env`. Use `EMPATH_LISTEN_INFERENCE=context-first` to use words and recent context for interpretation while retaining local delivery notes. Use `EMPATH_LISTEN_PITCH=praat` to try the Praat-based pitch tracker. Both settings are independent. [Setup and rollback](hackathon/LISTEN-ABLATION.md#pitch-investigation-and-context-first-rehearsal)
+On a paired turtle, **Listen provider settings** accepts a compatible endpoint and model. Enable it at startup with `EMPATH_LLM_ENABLED=1`. The OpenAI default reads the key from `OPENAI_API_KEY` or the ignored `api` entry in `.env`. Turtle Listen uses words and recent context for interpretation and keeps delivery notes available with Praat pitch tracking. Set `EMPATH_LISTEN_INFERENCE=acoustic-enhanced` or `EMPATH_LISTEN_PITCH=legacy` to restore either previous setting. [Setup and rollback](hackathon/LISTEN-ABLATION.md#pitch-investigation-and-context-first-rehearsal)
 
 The scripted benchmark and its hosted replay document where additional inputs changed an answer and where they did not. Local wording rules suggest a question when they identify a detail worth clarifying. The original words stay available. [Listen benchmark](hackathon/LISTEN-ABLATION.md)
 

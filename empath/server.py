@@ -709,8 +709,8 @@ def main():
     parser.add_argument("--companion-bind", type=companion_address, help="Enable partner devices on one private IPv4 interface.")
     parser.add_argument("--companion-port", type=int, default=8791, help="Partner-device HTTP port.")
     args = parser.parse_args()
-    pitch_method = os.environ.get("EMPATH_LISTEN_PITCH", "legacy")
-    listen_mode = os.environ.get("EMPATH_LISTEN_INFERENCE", ACOUSTIC_ENHANCED)
+    pitch_method = os.environ.get("EMPATH_LISTEN_PITCH", "praat")
+    listen_mode = os.environ.get("EMPATH_LISTEN_INFERENCE", CONTEXT_FIRST)
     model = pulse = None
     if not args.communication_only:
         if pitch_method not in ("legacy", "praat"):
