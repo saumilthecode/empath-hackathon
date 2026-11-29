@@ -32,6 +32,9 @@ PLAYBACK_TRIES = 3
 MAX_CAPTURE_BYTES = 8 * SAMPLE_RATE * SAMPLE_BYTES
 MAX_PLAYBACK_BYTES = 10 * SAMPLE_RATE * SAMPLE_BYTES
 MAX_LINE_BYTES = 6000
+SCREEN_PIXELS = 320 * 240
+SCREEN_CHUNK_BYTES = 480
+SCREEN_FRESH_SECONDS = 1.5
 HANDSHAKE_SECONDS = 6
 KEEPALIVE_SECONDS = 2
 RECONNECT_SECONDS = 0.5
@@ -135,6 +138,67 @@ def _valid_capture_id(value):
 
 
 @dataclass
+class ScreenFrames:
+    view: int = 0
+    revision: int = 0
+    content: int = 0
+    position: int = 0
+    pending: bytearray = field(default_factory=bytearray)
+    words: list | None = None
+    controls: list = field(default_factory=list)
+    latest: tuple[int, str, list, list] | None = None
+    latest_content: int = 0
+    confirmed_at: float = 0
+
+    def accept(self, packet):
+        view, revision = packet.get("view"), packet.get("revision")
+        if not _valid_capture_id(view) or view != self.view or not _valid_capture_id(revision):
+            return
+        if packet.get("current") is True:
+            if self.latest and self.latest[0] == revision:
+                self.confirmed_at = time.monotonic()
+            else:
+                self.latest = None
+            return
+        if "words" in packet:
+            content, words, controls = packet.get("content"), packet["words"], packet.get("controls")
+            if (not _valid_capture_id(content) or not isinstance(words, list) or not 1 <= len(words) <= 32
+                    or any(not isinstance(word, str) for word in words)
+                    or not isinstance(controls, list) or len(controls) > 12
+                    or any(not isinstance(item, list) or len(item) != 2 or not isinstance(item[0], str)
+                           or not 1 <= len(item[0]) <= 64 or type(item[1]) is not bool for item in controls)):
+                return
+            self.revision, self.content, self.position = revision, content, 0
+            self.pending.clear()
+            self.words, self.controls = words, controls
+            if self.latest and content != self.latest_content:
+                self.latest = None
+            return
+        offset, encoded = packet.get("offset"), packet.get("runs")
+        if (self.words is None or revision != self.revision or type(offset) is not int
+                or offset != self.position or not 0 <= offset < SCREEN_PIXELS):
+            return
+        if not isinstance(encoded, str) or len(encoded) > 4 * SCREEN_CHUNK_BYTES // 3:
+            return
+        try:
+            runs = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error):
+            return
+        counts = runs[::3]
+        end = offset + sum(counts)
+        if not counts or 0 in counts or len(runs) % 3 or end > SCREEN_PIXELS:
+            return
+        self.pending.extend(runs)
+        self.position = end
+        if end == SCREEN_PIXELS:
+            self.latest = (revision, base64.b64encode(self.pending).decode("ascii"), self.words, self.controls)
+            self.latest_content = self.content
+            self.confirmed_at = time.monotonic()
+            self.pending.clear()
+            self.words = None
+
+
+@dataclass
 class _Connection:
     port: str
     generation: int
@@ -153,6 +217,7 @@ class _Connection:
     monitor_room: bool = False
     room_sound: RoomSound = field(default_factory=RoomSound)
     room_status: tuple[float, str] | None = None
+    screen_frames: ScreenFrames = field(default_factory=ScreenFrames)
     device: serial.Serial | None = None
     capture_lock: threading.Lock = field(default_factory=threading.Lock)
     captures: dict[int, threading.Event] = field(default_factory=dict)
@@ -253,6 +318,32 @@ class BoxBridge:
                 connection.room_status = None
             connection.monitor_room = enabled
         return self._send(connection, ({"state": "monitor_room", "enabled": enabled},))
+
+    def screen(self, view, after):
+        connection = self._active()
+        if connection is None:
+            return None
+        with self._lock:
+            if not connection.hardware.get("screen_text"):
+                return None
+            if connection.screen_frames.view != view:
+                connection.screen_frames = ScreenFrames(view=view)
+            frames = connection.screen_frames
+            revision = frames.latest[0] if frames.latest else 0
+        if not self._send(connection, ({"state": "screen_request", "view": view, "after": revision},)):
+            return None
+        with self._lock:
+            if connection is not self._connection or frames is not connection.screen_frames or frames.latest is None:
+                return None
+            remaining_ms = int(1000 * (SCREEN_FRESH_SECONDS + frames.confirmed_at - time.monotonic()))
+            if remaining_ms <= 0:
+                return None
+            revision, runs, words, controls = frames.latest
+        frame_id = f"{connection.generation}:{revision}"
+        screen = {"id": frame_id, "view": view, "fresh_ms": remaining_ms}
+        if frame_id != after:
+            screen.update(runs=runs, words=words, controls=controls)
+        return screen
 
     def start(self, port):
         devices = ports(include_identity=True)
@@ -469,7 +560,8 @@ class BoxBridge:
         if event == "ready":
             capture.clear()
             hardware = _bounded_integers(payload, touch=127)
-            for name in ("i2s", "speaker", "mic", "muted", "motion", "room_monitor", "environment", "pulse", "quick_words"):
+            for name in ("i2s", "speaker", "mic", "muted", "motion", "room_monitor", "environment", "pulse", "quick_words",
+                         "screen_mirror", "screen_text"):
                 if type(payload.get(name)) is bool:
                     hardware[name] = payload[name]
             with self._lock:
@@ -482,6 +574,11 @@ class BoxBridge:
                 self._error = None
             result = {"event": event}
         elif not connection.ready.is_set():
+            return
+        elif event == "screen":
+            with self._lock:
+                if connection.hardware.get("screen_text"):
+                    connection.screen_frames.accept(payload)
             return
         elif event == "pulse":
             if self._pulse_reader is not None and connection.hardware.get("pulse") and not connection.stopped.is_set():

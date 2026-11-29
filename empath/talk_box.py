@@ -6,8 +6,9 @@ from threading import Event, RLock, Thread
 from time import monotonic
 
 from care_box import NOTICE_TEXT, pulse_input, pulse_notice
-from conversation import TEXT_LIMIT, UNMATCHED_CLARIFICATION, assist, clear_reply, is_ambiguous_short_reply
-from listen_feedback import (DISPLAY_WORD_LIMIT, HISTORY_LIMIT, IRONIC_WORDING, STYLE_GUIDANCE, TONE_LABELS, WORDS,
+from conversation import (TEXT_LIMIT, UNMATCHED_CLARIFICATION, assist, clear_reply, is_ambiguous_short_reply,
+                          is_greeting, timing_is_open)
+from listen_feedback import (DISPLAY_WORD_LIMIT, HISTORY_LIMIT, IRONIC_WORDING, STYLE_GUIDANCE, TONE_LABELS,
                              ListenSettings, display_word_count, request_feedback)
 from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
 
@@ -15,6 +16,13 @@ from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, li
 LISTEN_REPLY_BUDGET_SECONDS = 9.5
 ACOUSTIC_ENHANCED = "acoustic-enhanced"
 CONTEXT_FIRST = "context-first"
+LOSS_DISCLOSURE = re.compile(
+    r"(?:my|our) (?:pet|dog|cat|bird|rabbit|hamster|fish|mum|mom|dad|mother|father|"
+    r"grandma|grandpa|grandmother|grandfather|brother|sister|son|daughter|friend|partner|wife|husband)"
+    r" (?:(?:just|recently) )?(?:died|passed away)"
+    r"(?: (?:today|yesterday|last (?:night|week|month)|this (?:morning|afternoon|evening)))?[.!…]*",
+    re.IGNORECASE,
+)
 
 
 def last_received(state):
@@ -44,18 +52,14 @@ def listen_semantic_features(features, mode):
     return features if mode == ACOUSTIC_ENHANCED else {}
 
 
-def is_printer_demo_exchange(source, context, *, rehearsal=False):
+def is_printer_demo_reply(source, context):
     from cues import words
 
-    reply = " ".join(words(source)).removeprefix("oh ")
-    if reply not in ("that's wonderful", "thats wonderful", "that is wonderful"):
+    prior = words(context)
+    if "printer" not in prior or not set(prior).intersection(("crashed", "died", "failed", "jammed")):
         return False
-    if rehearsal:
-        return True
-    return bool(re.fullmatch(
-        r"(?:the )?printer crash(?:ed)?(?: again)?(?: and)? (?:our|the) assignment(?:'s|s| is) gone",
-        " ".join(words(context)),
-    ))
+    reply = " ".join(words(source)).removeprefix("oh ")
+    return reply in ("that's wonderful", "thats wonderful", "that is wonderful")
 
 
 def local_tone(source, context, features):
@@ -63,6 +67,8 @@ def local_tone(source, context, features):
 
     if clear_reply(source):
         return "straightforward", ""
+    if is_greeting(source):
+        return "warm", ""
     if is_ambiguous_short_reply(source):
         return "unclear", ""
     spoken_words = words(source)
@@ -82,23 +88,27 @@ def local_tone(source, context, features):
         return "frustrated", "They describe a problem that continued or happened again."
     if tokens.intersection(("thanks", "thank")) and NEGATIONS.isdisjoint(tokens):
         return "warm", "They use words of thanks."
-    if sentiment == "Positive" and literal_sentiment(context) != "Negative":
-        return "warm", ""
     span = features.get("pitch_span")
+    pace = features.get("words_per_second") or 0
+    if sentiment == "Positive":
+        negative_context = literal_sentiment(context) == "Negative"
+        opening = re.match(r"^\s*(?:oh|ah|wow)\s*([!.]?)\s+", source, re.IGNORECASE)
+        if opening and (opening[1] == "." or features.get("longest_pause_ms", 0) >= 350):
+            return ("sarcastic" if negative_context else "measured"), ""
+        if not negative_context:
+            if opening and opening[1] == "!":
+                return "surprised", ""
+            if source.rstrip().endswith("!") or (span is not None and span >= 5):
+                return "enthusiastic", ""
+            if span is not None and span < 2.5 and 0 < pace <= 2.5:
+                return "calm", ""
+            return "warm", ""
     if span is not None:
         if span >= 5:
             return "animated", "The pitch varied across the clip."
-        if span < 2.5 and 0 < (features.get("words_per_second") or 0) <= 2.5:
+        if span < 2.5 and 0 < pace <= 2.5:
             return "calm", "The delivery had even pitch and a steady pace."
     return "unclear", ""
-
-
-def literal_listen_feedback(source):
-    words = list(WORDS.finditer(source))
-    excerpt = source.rstrip(".?!") or source
-    if len(words) > 6:
-        excerpt = source[:words[5].end()] + "…"
-    return f"They said “{excerpt}”. The next step is unclear."
 
 
 def listen_review(result, features, context):
@@ -117,7 +127,7 @@ def listen_review(result, features, context):
         if flat_and_slow:
             return "The words express approval. The delivery leaves the intent open.", ""
         return "The words express approval.", ""
-    return literal_listen_feedback(result["source"]), ""
+    return "", ""
 
 
 class TalkBox:
@@ -228,7 +238,7 @@ class TalkBox:
             bridge.send_state({"state": "idle"})
             bridge.stop()
 
-    def snapshot(self, token):
+    def snapshot(self, token, *, screen_view=None, screen_after=""):
         with self.lock:
             if not self.bridge or self.token != token:
                 return {"attached": False, "ready": False}
@@ -237,6 +247,8 @@ class TalkBox:
                      "room_enabled": self.monitor_room}
             if self.transcript_limit is not None:
                 state["listen_settings"] = self.listen_settings.public()
+                if screen_view is not None:
+                    state["screen"] = self.bridge.screen(screen_view, screen_after)
             return state
 
     def set_room_monitor(self, token, enabled, *, recalibrate=False):
@@ -325,7 +337,7 @@ class TalkBox:
     def _publish_pulse_display(self, reading):
         source, status, bpm, baseline = "", "Waiting for pulse samples", 0, 0
         if reading.get("state") == "streaming":
-            source = "Live G9 sensor" if reading.get("box_integrated") else "Live pulse sensor"
+            source = "Live heartrate"
             if reading.get("quality") == "stable":
                 bpm = reading.get("pulse_bpm") or 0
             baseline = reading.get("baseline_bpm") or 0
@@ -561,10 +573,9 @@ class TalkBox:
         except (OSError, RuntimeError, ValueError) as error:
             message = str(error) if isinstance(error, ValueError) else "Audio unavailable. Try again or type on the Mac."
             if action == "audio":
-                delivery = (signal or {}).get("delivery", {})
                 self.finish_draft(bridge, token, "", "", message, captured=True, capture_id=capture_id,
-                                  explanation=describe_delivery(delivery), feedback=message if listen else "",
-                                  feedback_source="local" if listen else "", signal=signal, cancelled=cancelled)
+                                  feedback=message if listen else "", feedback_source="local" if listen else "",
+                                  signal=signal, cancelled=cancelled)
                 return
             with self.lock:
                 if self.capture_current(bridge, cancelled):
@@ -624,24 +635,30 @@ class TalkBox:
         delivery = describe_delivery(features)
         feedback_source = "local"
         direct_reply = clear_reply(source)
-        printer_demo = is_printer_demo_exchange(source, context, rehearsal=self.printer_demo)
+        printer_demo = self.printer_demo and is_printer_demo_reply(source, context)
+        loss_disclosure = LOSS_DISCLOSURE.fullmatch(" ".join(source.split()))
         if printer_demo:
+            feedback_source = "scripted"
             feedback = "“Wonderful” sounds like praise. After a setback, it can express frustration or disbelief."
-            question, tone = "Does that work for you?", "sarcastic"
+            question, tone = "Did the assignment go through?", "sarcastic"
+        elif loss_disclosure:
+            feedback = "They’re sharing sad news. You could say, “I’m sorry for your loss.”"
+            question, tone = "", "serious"
         else:
             feedback, question = listen_review(result, semantic_features, context)
             tone, clue = local_tone(source, context, semantic_features)
-            if tone == "unclear" and self.listen_mode == CONTEXT_FIRST:
+            if features and self.listen_mode == CONTEXT_FIRST:
                 tone, _ = local_tone(source, context, features)
             if clue:
-                detailed = f"{feedback} {clue}"
+                detailed = f"{feedback} {clue}".strip()
                 if display_word_count(TONE_LABELS[tone], detailed, question) <= DISPLAY_WORD_LIMIT:
                     feedback = detailed
         if display_word_count(question) > 12:
             question = ""
         if display_word_count(TONE_LABELS[tone], feedback, question) > DISPLAY_WORD_LIMIT:
-            feedback = literal_listen_feedback(source)
-        use_ai = settings.enabled and not (printer_demo or direct_reply or is_ambiguous_short_reply(source))
+            feedback = ""
+        use_ai = settings.enabled and not (printer_demo or loss_disclosure or direct_reply or is_greeting(source)
+                                           or is_ambiguous_short_reply(source))
         suggestion = None
         if use_ai:
             reply, _ = last_received(state)
@@ -653,9 +670,13 @@ class TalkBox:
                 return
             if use_ai and settings is self.listen_settings and preference == self.listen_preference:
                 if suggestion:
-                    feedback, question, suggested_tone = suggestion
+                    feedback, suggested_question, suggested_tone = suggestion
                     if suggested_tone != "unclear":
                         tone = suggested_tone
+                    keep_timing_question = (not suggested_question and question == result["draft"] and question
+                                            and timing_is_open(source, feedback)
+                                            and display_word_count(TONE_LABELS[tone], feedback, question) <= DISPLAY_WORD_LIMIT)
+                    question = question if keep_timing_question else suggested_question
                     feedback_source = "ai"
                 else:
                     feedback_source = "fallback"
@@ -685,7 +706,7 @@ class TalkBox:
                           "explanation": explanation, "recorded": captured, "capture_id": capture_id,
                           "listen": bool(feedback_source),
                           "feedback": feedback, "feedback_source": feedback_source}
-            if captured:
+            if captured and source:
                 if not tone:
                     tone, _ = local_tone(source, "", (signal or {}).get("delivery", {}))
                 self.draft.update(tone=tone, tone_label=TONE_LABELS[tone])

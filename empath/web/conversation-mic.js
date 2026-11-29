@@ -1,6 +1,10 @@
 const sampleRate = 16000;
 const maxSamples = sampleRate * 8;
 
+export function localVoice() {
+  return window.speechSynthesis?.getVoices().find((voice) => voice.localService && /^en(?:-|_|$)/i.test(voice.lang));
+}
+
 export function createConversationRecorder(onLimit) {
   let active;
 

@@ -90,6 +90,103 @@ JsonDocument latestEvent(std::string_view name) {
   return result;
 }
 
+void verifyScreenMirror() {
+  static uint32_t viewId = 0;
+  Serial.output.clear();
+  JsonDocument request;
+  request["state"] = "screen_request";
+  request["after"] = 0;
+  request["view"] = ++viewId;
+  const uint32_t revision = screenRevision;
+  deliver(request);
+  for (int i = 0; i < 1000 && screenPosition < screenPixelCount; ++i) tick();
+  assert(screenPosition == screenPixelCount);
+  const std::string_view alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  size_t pixel = 0;
+  bool description = false;
+  std::string line;
+  std::istringstream records(Serial.output);
+  while (std::getline(records, line)) {
+    JsonDocument packet;
+    assert(!deserializeJson(packet, line));
+    if (std::string_view(packet["event"] | "") != "screen") continue;
+    assert(packet["view"].as<uint32_t>() == viewId);
+    assert(packet["revision"].as<uint32_t>() == revision);
+    if (packet["words"].is<JsonArrayConst>()) {
+      assert(!description && pixel == 0);
+      assert(packet["content"] == screenContentRevision);
+      description = true;
+      const auto words = packet["words"].as<JsonArrayConst>();
+      const auto controls = packet["controls"].as<JsonArrayConst>();
+      assert(words.size() && controls.size());
+      if (view == View::ListenReview) {
+        assert(std::string_view(words[0] | "") == "Listen");
+        bool foundTranscript = false;
+        for (const auto word : words) foundTranscript |= std::string_view(word | "") == transcript.c_str();
+        assert(foundTranscript);
+        assert(std::string_view(controls[2][0] | "") == "Ask aloud" && controls[2][1] == true);
+      } else if (view == View::AllWords) {
+        assert(std::string_view(words[0] | "") == "All words");
+        assert(std::string_view(controls[1][0] | "") == (allWordsNext ? "Can't talk" : "Too loud"));
+      }
+      continue;
+    }
+    assert(description);
+    assert(packet["offset"].as<size_t>() == pixel);
+    const std::string_view runs = packet["runs"] | "";
+    assert(!runs.empty() && runs.size() % 4 == 0);
+    for (size_t i = 0; i < runs.size(); i += 4) {
+      uint32_t decoded = 0;
+      for (size_t j = i; j < i + 4; ++j) {
+        const size_t digit = alphabet.find(runs[j]);
+        assert(digit != std::string_view::npos);
+        decoded = (decoded << 6) | digit;
+      }
+      const size_t count = decoded >> 16;
+      const uint16_t color = uint8_t(decoded >> 8) | (uint16_t(uint8_t(decoded)) << 8);
+      assert(count && pixel + count <= screenPixelCount);
+      for (size_t j = 0; j < count; ++j) assert(traceCanvas.getBuffer()[pixel++] == color);
+    }
+  }
+  assert(description && pixel == screenPixelCount);
+  Serial.output.clear();
+  request["after"] = revision;
+  deliver(request);
+  const auto confirmation = latestEvent("screen");
+  assert(confirmation["view"] == viewId && confirmation["revision"] == revision && confirmation["current"] == true);
+  assert(confirmation["runs"].isNull());
+  Serial.output.clear();
+  screenRequested = true;
+  sending = true;
+  sendScreenChunk();
+  sending = false;
+  receiving = true;
+  sendScreenChunk();
+  receiving = false;
+  assert(Serial.output.empty() && screenRequested);
+  screenRequested = false;
+}
+
+void verifyScreenMirrorDuringScroll() {
+  JsonDocument request;
+  request["state"] = "screen_request";
+  request["view"] = 100;
+  request["after"] = 0;
+  deliver(request);
+  const uint32_t sentRevision = screenSendingRevision;
+  assert(screenPosition > 0 && screenPosition < screenPixelCount);
+  for (int i = 1; i < 1000 && screenPosition < screenPixelCount; ++i) {
+    readingOffset = clampReadingScroll(i, readingHeight, readingBottom() - readingTop());
+    readingDirty = true;
+    tick();
+    assert(screenSendingRevision == sentRevision);
+  }
+  assert(screenPosition == screenPixelCount && screenRevision != sentRevision);
+  readingOffset = 0;
+  readingDirty = true;
+  tick();
+}
+
 std::string screenTextBetween(int top, int bottom) {
   std::string result;
   for (const DrawnText& line : traceCanvas.lines) {
@@ -194,6 +291,7 @@ int main(int argc, char** argv) {
   const std::filesystem::path directory = argv[1];
   host::ttTouch = std::string_view(argv[2]) == "tt21100";
   setup();
+  assert(fixedWords);
   assert(touchAddress == (host::ttTouch ? 0x24 : 0x5D));
   canvas = &traceCanvas;
   dirty = true;
@@ -221,17 +319,19 @@ int main(int argc, char** argv) {
   ready["status"] = "";
   deliver(ready);
   snapshot(directory, "home");
+  verifyScreenMirror();
 
   tap(Action::OpenPulse);
   assert(view == View::Pulse);
   JsonDocument pulse;
   pulse["state"] = "pulse_status";
-  pulse["source"] = "Live G9 sensor";
+  pulse["source"] = "Live heartrate";
   pulse["bpm"] = 74;
   pulse["baseline_bpm"] = 72;
   deliver(pulse);
   assert(pulseBpm == 74 && pulseBaseline == 72);
   snapshot(directory, "pulse-live");
+  verifyScreenMirror();
   pulse["bpm"] = 0;
   pulse["status"] = "Adjust contact.";
   deliver(pulse);
@@ -257,11 +357,13 @@ int main(int argc, char** argv) {
   tap(Action::RecordThem);
   assert(view == View::Recording);
   snapshot(directory, "listen-recording");
+  verifyScreenMirror();
   tap(Action::CancelClip);
   assert(view == View::Home);
 
   const uint32_t firstId = sendFixtureClip();
   snapshot(directory, "listen-processing");
+  verifyScreenMirror();
   JsonDocument review = ready;
   const char* question = "Could you clarify which instructions we should complete before tomorrow morning?";
   const char* fullTranscript = "I put our red folder next to our library books before lunch. We can leave it there until "
@@ -274,7 +376,7 @@ int main(int argc, char** argv) {
   review["draft_id"] = "test-review";
   review["listen_review"] = true;
   review["recorded"] = true;
-  review["listen_tone"] = "Possible frustration";
+  review["listen_tone"] = "Frustrated";
   review["listen_feedback"] = "The instructions changed twice.";
   review["feedback_source"] = "ai";
   review["transcript"] = fullTranscript;
@@ -284,9 +386,12 @@ int main(int argc, char** argv) {
   dirty = true;
   tick();
   assert(screenTextBetween(0, readingTop()).find("Listen") != std::string::npos);
-  assert(screenTextBetween(0, readingTop()).find("Possible frustration") != std::string::npos);
+  assert(screenTextBetween(0, readingTop()).find("Frustrated") != std::string::npos);
+  assert(screenTextBetween(0, readingTop()).find("AI suggestion") == std::string::npos);
   assert(screenTextBetween(readingTop(), readingBottom()).find(question) != std::string::npos);
   snapshot(directory, "listen-review");
+  verifyScreenMirror();
+  verifyScreenMirrorDuringScroll();
   verifyTranscriptScroll(fullTranscript, directory);
   tap(Action::Home);
   assert(view == View::Home);
@@ -319,7 +424,7 @@ int main(int argc, char** argv) {
   dirty = true;
   tick();
   assert(screenTextBetween(readingTop(), readingBottom()).find(longQuestion) != std::string::npos);
-  assert(screenTextBetween(0, readingTop()).find("Possibly neutral") != std::string::npos);
+  assert(screenTextBetween(0, readingTop()).find("Matter-of-fact") != std::string::npos);
   snapshot(directory, "listen-long-question");
   tap(Action::Home);
 
@@ -331,11 +436,12 @@ int main(int argc, char** argv) {
   review["draft_id"] = "short-review";
   review["draft"] = "";
   review["transcript"] = "";
-  review["listen_tone"] = "Possibly neutral";
+  review["listen_tone"] = "Matter-of-fact";
   review["listen_feedback"] = "Clip too short. Try again.";
   deliver(review);
   assert(view == View::ListenReview);
-  assert(screenTextBetween(0, readingTop()).find("Possibly neutral") != std::string::npos);
+  assert(screenTextBetween(0, readingTop()).find("Matter-of-fact") == std::string::npos);
+  assert(screenTextBetween(readingTop(), readingBottom()).find("Clip too short. Try again.") != std::string::npos);
   tap(Action::Home);
 
   const uint32_t composeId = sendFixtureClip(Action::RecordMe);
@@ -346,10 +452,10 @@ int main(int argc, char** argv) {
   review["listen_review"] = false;
   review["draft"] = "Please wait right now.";
   review["transcript"] = "Please wait right now.";
-  review["listen_tone"] = "Possibly urgent";
+  review["listen_tone"] = "Urgent";
   deliver(review);
   assert(view == View::Draft);
-  assert(screenTextBetween(0, readingTop()).find("Possibly urgent") != std::string::npos);
+  assert(screenTextBetween(0, readingTop()).find("Urgent") != std::string::npos);
   tap(Action::ConfirmShare);
   assert(view == View::Confirm);
   tap(Action::Draft);
@@ -392,26 +498,29 @@ int main(int argc, char** argv) {
 
   tap(Action::QuickWords);
   assert(view == View::QuickWords);
-  const auto quiet = button(Action::QuietPlace);
-  const int x = quiet.x + quiet.w / 2;
-  const int y = quiet.y + quiet.h / 2;
+  const auto loud = button(Action::TooLoud);
+  const int x = loud.x + loud.w / 2;
+  const int y = loud.y + loud.h / 2;
   touch(true, x, y);
   const auto changed = ready["quick_words"].to<JsonArray>();
   for (const char* word : {"water", "break", "help", "okay"}) changed.add(word);
   deliver(ready);
-  assert(actionAt(x, y) == Action::QuietPlace);
+  assert(actionAt(x, y) == Action::TooLoud);
   touch(false, x, y);
   tick();
   assert(view == View::QuickSpoken);
-  assert(latestEvent("quick_speak")["key"] == "quiet_place");
+  assert(latestEvent("quick_speak")["key"] == "too_loud");
   assert(latestEvent("share").isNull());
   stopPlayback();
   tap(Action::QuickWords);
-  snapshot(directory, "quick-words");
+  snapshot(directory, "quick-words-fixed");
+  verifyScreenMirror();
   tap(Action::AllWords);
   snapshot(directory, "all-words-first");
+  verifyScreenMirror();
   tap(Action::NextWords);
   snapshot(directory, "all-words-last");
+  verifyScreenMirror();
   const auto longLabel = button(Action::QuietPlace);
   dirty = true;
   tick();
@@ -423,10 +532,8 @@ int main(int argc, char** argv) {
     assert(drawn->x >= longLabel.x && drawn->x + drawn->width <= longLabel.x + longLabel.w);
     assert(drawn->y >= longLabel.y && drawn->y + drawn->height <= longLabel.y + longLabel.h);
   }
-  tap(Action::FixedWords);
+  tap(Action::QuickWords);
   assert(fixedWords && view == View::QuickWords);
-  assert(actionAt(50, 73) == Action::TooLoud);
-  snapshot(directory, "quick-words-fixed");
   const auto reranked = ready["quick_words"].to<JsonArray>();
   for (const char* word : {"headphones", "water", "okay", "break"}) reranked.add(word);
   deliver(ready);
@@ -438,6 +545,9 @@ int main(int argc, char** argv) {
   tap(Action::FixedWords);
   assert(!fixedWords && view == View::QuickWords);
   assert(actionAt(50, 73) == Action::Headphones && actionAt(200, 73) == Action::Water);
+  snapshot(directory, "quick-words");
+  Preferences afterRestart;
+  assert(afterRestart.begin("empath_words") && !afterRestart.getBool("fixed", true));
 
   // At the configured ±2 g range, a 16,384-count difference is 1 g.
   motionAddress = 0x68;

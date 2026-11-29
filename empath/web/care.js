@@ -1,11 +1,12 @@
-import { createConversationRecorder } from "/conversation-mic.js";
-import { describePulseSamples, drawPulseWaveform } from "/pulse-waveform.js";
+import { createConversationRecorder, localVoice } from "/conversation-mic.js";
+import { createPulseTrace, describePulseSamples, drawPulseWaveform } from "/pulse-waveform.js";
 
 const field = (id) => document.getElementById(id);
 const child = document.body.dataset.careRole === "child";
 const profileKey = "empath-communication-preference-1";
 const caregiverKey = "empath-caregiver-link";
 const navigationDraftKey = "empath-quick-words-navigation-draft";
+const pulsePreferenceKey = "empath-pulse-check-ins";
 const viewToken = child ? null : caregiverToken();
 const synth = window.speechSynthesis;
 const refreshInterval = 400;
@@ -19,17 +20,24 @@ let preference = "";
 let manualCheckin = false;
 let reachable = true;
 let pulseAvailable = false;
+let pulseByDefault = true;
+let pulseStartAttempted = false;
 let editedContext = false;
 let utterance;
 let busy = false;
 let generation = 0;
 let box;
+let turtleFrameId = "";
+let turtleFrameConnection;
+let turtleView = 0;
+let turtleFrameTimer;
 let shownListenSettings = "";
 let micAvailable = false;
 let clipPhase = "idle";
 let clip;
 let recordingRevision = 0;
 const recorder = createConversationRecorder(finishClip);
+const pulseTrace = createPulseTrace();
 
 function caregiverToken() {
   const token = location.hash.slice(1);
@@ -149,10 +157,6 @@ function sameAsShared(text, message) {
   const included = field("include-preference").checked ? preference : null;
   const includeObservation = hasPulseObservation() ? field("include-observation").checked : Boolean(message.observation);
   return included === message.preference && includeObservation === Boolean(message.observation);
-}
-
-function localVoice() {
-  return synth?.getVoices().find((voice) => voice.localService && /^en(?:-|_|$)/i.test(voice.lang));
 }
 
 function stopSpeaking() {
@@ -327,6 +331,7 @@ function renderChild() {
     "Caregiver link is ready on this Mac.");
   renderBox();
   renderListen();
+  renderTurtleDisplay();
   renderPulse();
   renderRoomSensors();
   renderDiagnostics();
@@ -368,12 +373,11 @@ function renderBox() {
     Number.isFinite(environment?.temperature_c) ?
       `HW-507 readings: ${environment.temperature_c} °C and ${environment.humidity_pct}% RH` :
       "Waiting for HW-507 temperature and humidity.");
+  const edges = environment?.sound_threshold_edges;
   const sound = environment?.sound_adc;
   const bias = environment?.sound_bias_adc;
-  const edges = environment?.sound_threshold_edges;
-  const externalSound = sound === 0 && bias >= 4090 ? "HW-485 A0 clipped. Room sound uses the built-in mic." :
-    sound === 0 && bias <= 5 ? "HW-485 A0 is near ground." :
-    Number.isInteger(sound) ? `HW-485 sound activity ${sound} ADC counts` :
+  const externalSound = sound === 0 && (bias >= 4090 || bias <= 5) ? "HW-485 sound · No usable reading." :
+    Number.isInteger(sound) ? `HW-485 sound activity ${sound} ADC counts.` :
     device.ready && device.hardware?.environment && device.room_enabled ? "Waiting for HW-485 sound." : "";
   write("care-box-external-sound", Number.isInteger(edges) && edges > 0 ?
     `${externalSound} D0 threshold transitions detected.` : externalSound);
@@ -383,14 +387,17 @@ function renderListen() {
   const settings = box?.listen_settings;
   const draft = reachable && connection && box?.ready && box.draft?.listen ? box.draft : null;
   field("listen-latest").hidden = !draft;
-  write("listen-feedback-source", {ai: "AI suggestion", fallback: "AI unavailable. Using a local suggestion.",
-    local: "Local suggestion"}[draft?.feedback_source] || "");
+  const captureStatus = draft && !draft.source ? draft.feedback : "";
+  field("listen-capture-status").hidden = !captureStatus;
+  write("listen-capture-status", captureStatus);
+  field("listen-tone").parentElement.hidden = !draft?.tone_label;
   write("listen-tone", draft?.tone_label || "");
   write("listen-feedback", draft?.feedback || "");
   field("listen-clarification").hidden = !draft?.text;
   write("listen-clarification", draft?.text || "");
   field("listen-transcript-review").hidden = !draft?.source;
   write("listen-transcript", draft?.source || "");
+  field("listen-meaning-review").hidden = !draft?.source || !draft.feedback;
   const controls = field("listen-settings");
   controls.hidden = !reachable || !connection || !box?.ready || !settings;
   if (controls.hidden) {
@@ -409,6 +416,131 @@ function renderListen() {
   }
   field("listen-settings-save").disabled = busy || !reachable;
   write("listen-settings-status", settings.enabled ? "AI suggestions on" : "Listen uses local feedback.");
+  const source = {ai: "Latest review used the AI provider.", local: "Latest review used rules on this Mac.",
+    fallback: "Latest review fell back to rules on this Mac.", scripted: "Scripted rehearsal."}[draft?.feedback_source] || "";
+  field("listen-feedback-source").hidden = !source;
+  write("listen-feedback-source", source);
+}
+
+function paintTurtleFrame(canvas, encoded) {
+  let runs;
+  try {
+    runs = atob(encoded);
+  } catch {
+    return false;
+  }
+  if (!runs.length || runs.length % 3) return false;
+  const context = canvas.getContext("2d");
+  if (!context) return false;
+  const frame = context.createImageData(canvas.width, canvas.height);
+  let pixel = 0;
+  for (let offset = 0; offset < runs.length; offset += 3) {
+    const count = runs.charCodeAt(offset);
+    const color = runs.charCodeAt(offset + 1) | (runs.charCodeAt(offset + 2) << 8);
+    const end = pixel + count * 4;
+    if (!count || end > frame.data.length) return false;
+    const red = ((color >> 11) * 255) / 31;
+    const green = (((color >> 5) & 63) * 255) / 63;
+    const blue = ((color & 31) * 255) / 31;
+    while (pixel < end) {
+      frame.data[pixel++] = red;
+      frame.data[pixel++] = green;
+      frame.data[pixel++] = blue;
+      frame.data[pixel++] = 255;
+    }
+  }
+  if (pixel !== frame.data.length) return false;
+  context.putImageData(frame, 0, 0);
+  return true;
+}
+
+function showTurtleFrame() {
+  const hasFrame = Boolean(turtleFrameId);
+  const textView = field("turtle-text-toggle").getAttribute("aria-pressed") === "true";
+  field("turtle-display-waiting").hidden = hasFrame;
+  field("turtle-display-live").hidden = !hasFrame || textView;
+  const readable = field("turtle-display-readable");
+  readable.hidden = !hasFrame;
+  readable.classList.toggle("sr-only", !textView);
+  readable.tabIndex = textView ? 0 : -1;
+}
+
+function clearTurtleFrame() {
+  clearTimeout(turtleFrameTimer);
+  if (turtleFrameId) {
+    const canvas = field("turtle-display-live");
+    canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+    write("turtle-current-title");
+    field("turtle-current-words").replaceChildren();
+    field("turtle-current-controls").replaceChildren();
+  }
+  turtleFrameId = "";
+  showTurtleFrame();
+}
+
+function renderTurtleDisplay() {
+  const ready = Boolean(reachable && connection && box?.ready && box.hardware?.screen_text);
+  field("open-turtle-display").hidden = !ready;
+  if (!field("turtle-display").open) return;
+  write("turtle-display-waiting", ready ? "Waiting for the current screen." : "Waiting for the turtle to reconnect.");
+  if (!ready || turtleFrameConnection !== box.connection_generation) {
+    turtleFrameConnection = ready ? box.connection_generation : undefined;
+    clearTurtleFrame();
+  }
+  renderTurtleSensors(ready ? box : {});
+}
+
+function renderTurtleSensors(device) {
+  const {hardware = {}, environment} = device;
+  const climateMissing = hardware.environment ? "No reading" : "Unavailable";
+  write("turtle-display-temperature", Number.isFinite(environment?.temperature_c) ?
+    `${environment.temperature_c} °C` : climateMissing);
+  write("turtle-display-humidity", Number.isFinite(environment?.humidity_pct) ?
+    `${environment.humidity_pct}% RH` : climateMissing);
+  write("turtle-display-motion", device.motion_status === "fresh" && Number.isFinite(device.motion_mg) ?
+    `${device.motion_mg} mg` : device.motion_status === "stale" ? "No recent reading" :
+    hardware.motion ? "No reading" : "Unavailable");
+
+  const room = device.room_enabled ? device.room : null;
+  const roomStatus = {paused: "Paused", muted: "Muted", stale: "No recent reading", unavailable: "Unavailable"}[room?.status];
+  const missingSound = device.room_enabled ? "No reading" : "Off";
+  write("turtle-display-room-sound", room?.status === "live" && Number.isFinite(room.sound_dbfs) ?
+    `${room.sound_dbfs} dBFS` : hardware.room_monitor ? roomStatus || missingSound : "Unavailable");
+}
+
+function acceptTurtleFrame(frame, requestedAt, view) {
+  if (!field("turtle-display").open || turtleView !== view) return;
+  const remaining = frame?.fresh_ms - (performance.now() - requestedAt);
+  if (!box?.ready || frame?.view !== view || !Number.isFinite(remaining) || remaining <= 0) {
+    clearTurtleFrame();
+    return;
+  }
+  if (frame.id !== turtleFrameId) {
+    const canvas = field("turtle-display-live");
+    if (!Array.isArray(frame.words) || !Array.isArray(frame.controls) || !paintTurtleFrame(canvas, frame.runs)) {
+      clearTurtleFrame();
+      return;
+    }
+    write("turtle-current-title", frame.words[0]);
+    field("turtle-current-words").replaceChildren(...frame.words.slice(1).map(text => {
+      const paragraph = document.createElement("p");
+      paragraph.dir = "auto";
+      paragraph.textContent = text;
+      return paragraph;
+    }));
+    const controls = field("turtle-current-controls");
+    controls.hidden = !frame.controls.length;
+    controls.replaceChildren(...frame.controls.map(([label, enabled]) => {
+      const control = document.createElement("li");
+      control.textContent = label;
+      if (!enabled) control.setAttribute("aria-disabled", "true");
+      return control;
+    }));
+    turtleFrameId = frame.id;
+  }
+  clearTimeout(turtleFrameTimer);
+  turtleFrameTimer = setTimeout(clearTurtleFrame, remaining);
+  showTurtleFrame();
 }
 
 function renderPulse() {
@@ -427,9 +559,14 @@ function renderPulse() {
   const reconnecting = box?.reconnecting && !streaming;
   const stable = streaming && pulse.quality === "stable" && Number.isFinite(pulse.pulse_bpm);
   const samples = streaming ? pulse.samples ?? [] : [];
+  const paired = reachable && box?.ready && box.hardware?.pulse;
+  const live = paired && streaming && pulse.box_integrated;
+  const waveform = pulseTrace(live ? box.connection_generation : null, samples);
+  const holding = live && !samples.length && waveform.length >= 2;
   const calibrate = field("turtle-pulse-baseline");
   const switching = ["connecting", "disconnecting"].includes(pulse?.state);
   const hasBaseline = streaming && Number.isFinite(pulse.baseline_bpm);
+  const bpm = stable ? `${pulse.pulse_bpm} BPM` : "";
   field("pulse-setup-link").hidden = !enabled || hasBaseline;
   field("pulse-opt-in-hint").hidden = enabled;
   const connect = field("turtle-pulse-connect");
@@ -442,19 +579,20 @@ function renderPulse() {
   write("turtle-pulse-help", calibrate.hidden ? "" :
     "Hold your fingertip still while resting, then use the steady reading as your baseline.");
 
-  const sourceLabel = streaming ? "Live heartrate" : "";
+  const sourceLabel = streaming && !holding ? "Live heartrate" : "";
   field("pulse-source-label").hidden = !sourceLabel;
   write("pulse-source-label", sourceLabel);
   field("turtle-pulse-reference").hidden = !hasBaseline;
   write("turtle-pulse-reference", hasBaseline ? `Baseline ${pulse.baseline_bpm} BPM` : "");
   field("turtle-pulse-value").hidden = !stable;
-  write("turtle-pulse-value", stable ? `${pulse.pulse_bpm} BPM` : "");
+  write("turtle-pulse-value", bpm);
   let status = "Connect a pulse sensor to start.";
   if (!reachable) status = "Mac connection interrupted.";
   else if (!enabled) status = "Pulse check-ins are off.";
   else if (reconnecting) status = "Reconnecting to the turtle…";
   else if (!streaming && (pulse?.state === "error" || box?.error)) status = "Pulse connection failed. Check the sensor connection.";
   else if (switching || (box?.attached && !box.ready && !streaming)) status = "Connecting…";
+  else if (holding) status = "Showing the last pulse trace.";
   else if (stable) status = "Steady reading";
   else if (streaming && pulse.quality === "adjust") status = "Waiting for steady fingertip contact.";
   else if (streaming && samples.length) status = "Collecting a steady pulse…";
@@ -464,14 +602,25 @@ function renderPulse() {
   const gathering = streaming && pulse.quality === "gathering" && samples.length > 0;
   const adjusting = streaming && pulse.quality === "adjust";
   const wait = gathering ? pulse.bpm_wait_seconds : null;
+  const timingText = Number.isInteger(wait) ? `About ${wait} s left with steady contact.` :
+    "Allow about 10 seconds with steady fingertip contact.";
   timing.hidden = !gathering && !adjusting;
-  write("turtle-pulse-timing", Number.isInteger(wait) ? `About ${wait} s left with steady contact.` :
-    "Allow about 10 seconds with steady fingertip contact.");
+  write("turtle-pulse-timing", timingText);
   const graph = field("turtle-pulse-graph");
-  graph.hidden = samples.length < 2;
+  graph.hidden = waveform.length < 2;
   field("turtle-pulse-adc").hidden = !samples.length;
   write("turtle-pulse-adc", describePulseSamples(samples));
-  drawPulseWaveform(graph, samples, {faint: !stable});
+  drawPulseWaveform(graph, waveform, {faint: !stable});
+
+  if (field("turtle-display").open) {
+    field("turtle-display-bpm").hidden = !live || !stable;
+    write("turtle-display-bpm", live ? bpm : "");
+    write("turtle-display-pulse-status", !paired ? "Unavailable" : enabled && !live ? "Waiting for pulse samples." : status);
+    field("turtle-display-pulse-timing").hidden = !live || timing.hidden;
+    write("turtle-display-pulse-timing", timingText);
+    field("turtle-display-waveform").hidden = !live || graph.hidden;
+    drawPulseWaveform(field("turtle-display-pulse-graph"), waveform, {faint: !stable});
+  }
 }
 
 function renderRoomSensors() {
@@ -622,6 +771,15 @@ async function mutation(action, data = {}) {
       state = result;
       if (child && Object.hasOwn(result, "box")) box = result.box;
       if (child && !state.active) clearConnection();
+      if (action === "box-connect") pulseStartAttempted = false;
+      if (action === "pulse" && state.active) {
+        pulseByDefault = state.pulse_enabled === true;
+        try {
+          localStorage.setItem(pulsePreferenceKey, pulseByDefault ? "on" : "off");
+        } catch {
+          // The preference still applies in this tab.
+        }
+      }
       if (action === "share" && state.active) manualCheckin = false;
       if (action === "context") editedContext = false;
       if (action === "respond" && data.response === "custom") field("response-draft").value = "";
@@ -647,13 +805,21 @@ function clearConnection() {
   connection = null;
   caregiverSharing = false;
   box = undefined;
+  pulseStartAttempted = false;
 }
 
 async function refreshChild() {
   if (!connection) return;
   const current = generation;
+  const view = field("turtle-display").open ? turtleView : 0;
+  const requestedAt = performance.now();
   try {
-    const result = await api("status", { owner: connection.owner });
+    const request = { owner: connection.owner };
+    if (view) {
+      request.screen_view = view;
+      request.screen_after = turtleFrameId;
+    }
+    const result = await api("status", request);
     if (generation !== current || busy) return;
     reachable = true;
     state = result;
@@ -665,6 +831,12 @@ async function refreshChild() {
     if (state?.pulse_notice) state = { ...state, pulse_notice: null };
   }
   renderChild();
+  if (view) acceptTurtleFrame(reachable ? box?.screen : null, requestedAt, view);
+  if (!reachable || !box?.ready) pulseStartAttempted = false;
+  else if (pulseAvailable && box.hardware?.pulse && pulseByDefault && !state.pulse_enabled && !pulseStartAttempted) {
+    pulseStartAttempted = true;
+    await mutation("pulse", { enabled: true });
+  }
 }
 
 async function refreshCaregiver() {
@@ -727,6 +899,7 @@ function initChild() {
   });
   for (const [key, label] of Object.entries(options.preferences)) field("preference").add(new Option(label, key));
   try {
+    pulseByDefault = localStorage.getItem(pulsePreferenceKey) !== "off";
     const saved = localStorage.getItem(profileKey);
     if (Object.hasOwn(options.preferences, saved)) preference = saved;
   } catch {
@@ -794,6 +967,21 @@ function initChild() {
     [...board.children].find((button) => button.dataset.need === previous)?.focus();
   });
   synth?.addEventListener("voiceschanged", renderChild);
+  field("open-turtle-display").addEventListener("click", () => {
+    turtleView = turtleView === 0xffffffff ? 1 : turtleView + 1;
+    clearTurtleFrame();
+    field("turtle-display").showModal();
+    renderTurtleDisplay();
+    renderPulse();
+  });
+  field("turtle-display").addEventListener("close", () => {
+    if (!field("turtle-display").open) clearTurtleFrame();
+  });
+  field("turtle-text-toggle").addEventListener("click", event => {
+    const pressed = event.currentTarget.getAttribute("aria-pressed") === "true";
+    event.currentTarget.setAttribute("aria-pressed", String(!pressed));
+    showTurtleFrame();
+  });
   field("start").addEventListener("click", () => mutation("start"));
   const operator = field("operator-tools");
   operator.addEventListener("toggle", () => {

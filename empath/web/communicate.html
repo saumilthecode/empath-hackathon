@@ -29,6 +29,46 @@
       </div>
     </div>
 
+    <dialog id="turtle-display" class="turtle-display" aria-labelledby="turtle-display-title">
+      <header class="care-section-heading">
+        <h2 id="turtle-display-title">Turtle display</h2>
+        <div class="turtle-display-actions">
+          <button id="turtle-text-toggle" class="secondary-button" type="button" aria-pressed="false">Full text</button>
+          <form method="dialog"><button class="secondary-button" autofocus>Close</button></form>
+        </div>
+      </header>
+      <p class="care-hint">Use the turtle to tap. This view shows private reviews.</p>
+      <div class="turtle-display-body">
+        <div class="turtle-display-layout">
+          <div class="turtle-display-view">
+            <p id="turtle-display-waiting" class="turtle-display-screen" role="status">Waiting for the current screen.</p>
+            <canvas id="turtle-display-live" class="turtle-display-live" width="320" height="240" aria-hidden="true" hidden></canvas>
+            <section id="turtle-display-readable" class="turtle-display-screen sr-only" aria-labelledby="turtle-current-title" hidden>
+              <h3 id="turtle-current-title"></h3>
+              <div id="turtle-current-words"></div>
+              <ul id="turtle-current-controls" class="turtle-display-controls" aria-label="Controls on the turtle" hidden></ul>
+            </section>
+          </div>
+          <aside class="turtle-display-sensors" aria-labelledby="turtle-display-sensors-title" tabindex="0">
+            <h3 id="turtle-display-sensors-title">Live sensors</h3>
+            <dl class="turtle-sensor-readings">
+              <div>
+                <dt>Heart rate</dt>
+                <dd id="turtle-display-bpm" hidden></dd>
+                <dd id="turtle-display-pulse-status" class="care-hint" role="status"></dd>
+                <dd id="turtle-display-pulse-timing" class="care-hint" hidden></dd>
+                <dd id="turtle-display-waveform" hidden><canvas id="turtle-display-pulse-graph" class="pulse-graph" aria-hidden="true"></canvas></dd>
+              </div>
+              <div><dt>Ambient temperature</dt><dd id="turtle-display-temperature"></dd></div>
+              <div><dt>Humidity</dt><dd id="turtle-display-humidity"></dd></div>
+              <div><dt>IMU movement</dt><dd id="turtle-display-motion"></dd></div>
+              <div><dt>Room sound</dt><dd id="turtle-display-room-sound"></dd></div>
+            </dl>
+          </aside>
+        </div>
+      </div>
+    </dialog>
+
     <div class="care-layout">
       <section class="care-board" aria-labelledby="choices-title">
         <h2 id="choices-title" class="sr-only" tabindex="-1">Message choices</h2>
@@ -45,6 +85,7 @@
           </div>
           <p class="care-hint" id="care-clip-status" role="status"></p>
         </div>
+        <button type="button" id="open-turtle-display" class="secondary-button own-message" aria-haspopup="dialog" hidden>Enlarge turtle view</button>
       </section>
 
       <div class="care-side">
@@ -100,14 +141,14 @@
 
         <section id="listen-latest" class="care-panel" aria-labelledby="listen-review-title" hidden>
           <h2 id="listen-review-title">Private Listen review</h2>
-          <p id="listen-feedback-source" class="care-hint"></p>
+          <p id="listen-capture-status" role="status" hidden></p>
           <p><strong id="listen-tone"></strong></p>
           <p id="listen-clarification"></p>
           <details id="listen-transcript-review" hidden>
             <summary>What I heard</summary>
             <p id="listen-transcript" dir="auto"></p>
           </details>
-          <details>
+          <details id="listen-meaning-review">
             <summary>What it might mean</summary>
             <p id="listen-feedback"></p>
           </details>
@@ -177,7 +218,7 @@
           <p id="pulse-opt-in-hint" class="care-hint">Enable pulse check-ins on the wearer’s screen to use these controls.</p>
           <p id="turtle-pulse-reference" class="care-hint" hidden></p>
           <p id="turtle-pulse-adc" class="care-hint" hidden></p>
-          <canvas id="turtle-pulse-graph" aria-hidden="true" hidden></canvas>
+          <canvas id="turtle-pulse-graph" class="pulse-graph" aria-hidden="true" hidden></canvas>
           <p id="turtle-pulse-help" class="care-hint" hidden></p>
           <div class="care-buttons">
             <button type="button" class="secondary-button" id="turtle-pulse-baseline" aria-describedby="turtle-pulse-help" hidden>Set resting baseline</button>
@@ -209,6 +250,7 @@
             </div>
             <p id="listen-settings-status" class="care-hint" role="status"></p>
           </form>
+          <p id="listen-feedback-source" class="care-hint" hidden></p>
         </details>
       </div>
       <div class="operator-links">

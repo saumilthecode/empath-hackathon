@@ -43,7 +43,7 @@ class ListenTranscriptTest(unittest.TestCase):
                 self.assertEqual(packet["transcript"], phrase)
                 self.assertEqual(packet["draft"], "")
                 self.assertEqual(packet["feedback_source"], "local")
-                self.assertEqual(packet["listen_tone"], "The wording sounds direct")
+                self.assertEqual(packet["listen_tone"], "Direct")
                 provider.assert_not_called()
 
     def test_direct_recording_refusal_stays_out_of_later_provider_context(self):
@@ -61,7 +61,7 @@ class ListenTranscriptTest(unittest.TestCase):
             self.assertEqual(provider.call_args.kwargs["history"], ("The projector is on.", "", "", ""))
 
     def test_uncertain_short_replies_cannot_become_hosted_agreement(self):
-        for phrase in ("Okay.", "Fine.", "I guess."):
+        for phrase in ("Okay.", "Okay. Okay.", "OK, okay.", "Fine.", "I guess."):
             with self.subTest(phrase=phrase):
                 claimed_agreement = ListenSuggestion("They agreed to wait outside.", "", "straightforward")
                 with patch("talk_box.request_feedback", return_value=claimed_agreement) as provider:
@@ -82,43 +82,125 @@ class ListenTranscriptTest(unittest.TestCase):
         self.assertEqual(self.box.draft["text"], "What time do you mean by “later”?")
         self.audio(3, "Let's wrap up soon.", {})
         self.assertEqual(self.box.draft["text"], "Should I stop now or finish this part?")
+        self.audio(4, "I left the blue folder by the door.", {})
+        self.audio(5, "Could you bring it later?", {})
+        self.assertEqual(self.box.draft["text"], "When would you like me to bring the blue folder?")
 
-    def test_printer_demo_uses_a_local_tone_suggestion_only_after_the_setback(self):
+    def test_hosted_review_keeps_grounded_timing_question_while_time_is_open(self):
+        reply = ListenSuggestion("They’re suggesting that you finish soon.", "", "straightforward")
+        with patch("talk_box.request_feedback", return_value=reply):
+            self.audio(1, "Let's wrap up soon.", {})
+            self.assertEqual(self.box.draft["text"], "Should I stop now or finish this part?")
+            self.assertEqual(self.box.draft["feedback_source"], "ai")
+            self.audio(2, "I left the blue folder by the door at noon.", {})
+            self.audio(3, "Let's wrap up soon.", {})
+            self.assertEqual(self.box.draft["text"], "Should I stop now or finish this part?")
+        open_time = ListenSuggestion("They left it at noon, but haven’t said when to bring it.", "", "straightforward")
+        with patch("talk_box.request_feedback", return_value=open_time):
+            self.audio(4, "Could you bring it later?", {})
+            self.assertEqual(self.box.draft["text"], "What time do you mean by “later”?")
+        for capture_id, feedback in enumerate(("They want to finish at 3:30.",
+                                                 "They want you to stop when this part is done."), 5):
+            with patch("talk_box.request_feedback", return_value=ListenSuggestion(feedback, "", "straightforward")):
+                self.audio(capture_id, "Let's wrap up soon.", {})
+                self.assertEqual(self.box.draft["text"], "")
+
+    def test_standard_mode_sends_the_rehearsal_phrase_for_normal_review(self):
         with patch("talk_box.request_feedback", return_value=None) as provider:
             self.audio(1, "That's wonderful.", {})
             packet = self.bridge.send_state.call_args.args[0]
-            self.assertNotEqual(packet["listen_tone"], "Possible sarcasm")
+            self.assertNotEqual(packet["listen_tone"], "Sarcastic")
             self.assertEqual(packet["draft"], "")
 
             self.audio(2, "The printer crashed again, and our assignment's gone.", {})
             provider.reset_mock()
             self.audio(3, "That is wonderful.", {})
-            provider.assert_not_called()
+            provider.assert_called_once()
+            self.assertEqual(provider.call_args.kwargs["history"][-1], "The printer crashed again, and our assignment's gone.")
 
         packet = self.bridge.send_state.call_args.args[0]
         self.assertEqual(packet["transcript"], "That is wonderful.")
-        self.assertEqual(packet["listen_tone"], "Possible sarcasm")
-        self.assertEqual(packet["draft"], "Does that work for you?")
-        self.assertEqual(packet["feedback_source"], "local")
+        self.assertNotEqual(packet["listen_tone"], "Sarcastic")
+        self.assertEqual(packet["feedback_source"], "fallback")
 
     def test_printer_rehearsal_keeps_the_scripted_tone_on_repeat_takes(self):
         self.pair_box(printer_demo=True)
         self.box.configure_listen(self.box.token, enabled=False)
-        for capture_id in range(1, 7):
-            self.audio(capture_id, "That's wonderful.", {})
-            self.assertEqual(self.box.draft["tone_label"], "Possible sarcasm")
-            self.assertEqual(self.box.draft["text"], "Does that work for you?")
+        self.audio(1, "That's wonderful.", {})
+        self.assertNotEqual(self.box.draft["tone_label"], "Sarcastic")
+        for capture_id in (2, 4, 6):
+            self.audio(capture_id, "The printer crashed again and our assignment is gone.", {})
+            self.audio(capture_id + 1, "That's wonderful.", {})
+            self.assertEqual(self.box.draft["tone_label"], "Sarcastic")
+            self.assertEqual(self.box.draft["text"], "Did the assignment go through?")
             self.assertIn("After a setback", self.box.draft["feedback"])
+            self.assertEqual(self.box.draft["feedback_source"], "scripted")
+
+    def test_rehearsal_leaves_other_statements_read_only_and_speaks_a_grounded_question(self):
+        self.pair_box(printer_demo=True, listen_mode="context-first")
+        self.box.configure_listen(self.box.token, enabled=False)
+        question = "Should I stop now or finish this part?"
+        for capture_id, source in enumerate(("We lost the slides after the screen went blank.",
+                                              "The folder needs the other mark from the sheet."), 1):
+            with self.subTest(source=source):
+                self.audio(capture_id, source, {})
+                packet = self.bridge.send_state.call_args.args[0]
+                self.assertEqual(packet["transcript"], source)
+                self.assertEqual(packet["draft"], "")
+        self.bridge.send_audio.assert_not_called()
+        self.audio(3, "Let's wrap up soon.", {})
+        self.assertEqual(self.box.draft["text"], question)
+        with patch("box3.synthesize_pcm", return_value=b"\x01\x00") as speak:
+            self.box.event(self.bridge, self.box.token, {"event": "hear", "target": "draft"})
+            speak.assert_called_once_with(question, voice=None)
+            self.bridge.send_audio.assert_called_once_with(b"\x01\x00")
+        for capture_id, source in enumerate(("Please stop recording me.", "Could you close the door?",
+                                              "What is your name?"), 4):
+            self.audio(capture_id, source, {})
+            self.assertEqual(self.box.draft["text"], "")
+
+    def test_repeated_greetings_lack_a_follow_up_with_or_without_ai(self):
+        self.pair_box(printer_demo=True, listen_mode="context-first")
+        with patch("talk_box.request_feedback", return_value=None) as provider:
+            self.audio(1, "Hello, hello.", {})
+            provider.assert_not_called()
+            self.assertEqual(self.box.draft["tone_label"], "Warm")
+            self.assertEqual(self.box.draft["text"], "")
+            self.box.configure_listen(self.box.token, enabled=False)
+            self.audio(2, "Hello hello", {})
+            self.assertEqual(self.box.draft["text"], "")
+            self.audio(3, "Hello, could you put that over there?", {})
+            self.assertEqual(self.box.draft["text"], "Can you show me exactly what you mean?")
+
+    def test_offline_listen_responds_to_direct_loss_disclosures(self):
+        self.pair_box(printer_demo=True)
+        self.box.configure_listen(self.box.token, enabled=False)
+        for capture_id, phrase in enumerate(("My dog just died.", "Our cat passed away yesterday.",
+                                             "My grandmother died last night."), 1):
+            with self.subTest(phrase=phrase):
+                self.audio(capture_id, phrase, {"pitch_span": 6.2})
+                packet = self.bridge.send_state.call_args.args[0]
+                self.assertEqual(packet["transcript"], phrase)
+                self.assertEqual(packet["listen_tone"], "Serious")
+                self.assertIn("I’m sorry for your loss", packet["listen_feedback"])
+                self.assertNotIn("next step is unclear", packet["listen_feedback"])
+                self.assertEqual(packet["draft"], "")
+        for capture_id, phrase in enumerate(("My phone just died.", "Did my dog just die?",
+                                             "My dog almost died.", "My dog died in the game.",
+                                             "I lost my cat."), 4):
+            with self.subTest(phrase=phrase):
+                self.audio(capture_id, phrase, {})
+                self.assertNotIn("sorry for your loss", self.box.draft["feedback"])
 
     def test_local_listen_shows_tentative_tone_and_a_reason(self):
         self.box.configure_listen(self.box.token, enabled=False)
         for capture_id, (source, tone, clue) in enumerate((
-            ("The door is open.", "Possibly animated", "pitch varied"),
-            ("We need to leave right now.", "Possibly urgent", "straight away"),
-            ("I was just kidding.", "Possibly playful", "a joke"),
-            ("Thanks for helping.", "Possibly warm", "words of thanks"),
-            ("This is important.", "Possibly serious", "deserves attention"),
-            ("The printer crashed again.", "Possible frustration", "happened again"),
+            ("The door is open.", "Animated", "pitch varied"),
+            ("We need to leave right now.", "Urgent", "straight away"),
+            ("I was just kidding.", "Playful", "a joke"),
+            ("Thanks for helping.", "Warm", "words of thanks"),
+            ("This is important.", "Serious", "deserves attention"),
+            ("The printer crashed again.", "Frustrated", "happened again"),
         ), 1):
             with self.subTest(source=source):
                 self.audio(capture_id, source, {"pitch_span": 6.2})
@@ -128,15 +210,29 @@ class ListenTranscriptTest(unittest.TestCase):
                 self.assertIn("6.2 semitones", packet["explanation"])
                 self.assertEqual(packet["draft"], "")
         self.audio(10, "The door is open.", {"pitch_span": 1.2, "words_per_second": 1.8})
-        self.assertEqual(self.box.draft["tone_label"], "Possibly calm")
+        self.assertEqual(self.box.draft["tone_label"], "Calm")
 
     def test_hosted_uncertain_tone_uses_the_local_label(self):
         reply = ListenSuggestion("They say they need to leave immediately.", "", "unclear")
         with patch("talk_box.request_feedback", return_value=reply):
             self.audio(1, "We need to leave right now.", {})
         packet = self.bridge.send_state.call_args.args[0]
-        self.assertEqual(packet["listen_tone"], "Possibly urgent")
+        self.assertEqual(packet["listen_tone"], "Urgent")
         self.assertEqual(packet["listen_feedback"], reply.feedback)
+
+    def test_exclaimed_and_paused_praise_get_distinct_delivery_labels(self):
+        self.pair_box(listen_mode="context-first")
+        self.box.configure_listen(self.box.token, enabled=False)
+        for capture_id, (source, label) in enumerate((
+            ("Oh! Wonderful.", "Surprised"),
+            ("Oh wonderful!", "Enthusiastic"),
+            ("Oh. Wonderful.", "Measured"),
+        ), 1):
+            self.audio(capture_id, source, {})
+            self.assertEqual(self.box.draft["tone_label"], label)
+        self.audio(4, "The demo crashed again.", {})
+        self.audio(5, "Oh. Wonderful.", {})
+        self.assertEqual(self.box.draft["tone_label"], "Sarcastic")
 
     def test_context_first_keeps_delivery_visible_but_excludes_it_from_both_semantic_paths(self):
         features = {"pitch_span": 1.2, "words_per_second": 1.8}
@@ -160,28 +256,28 @@ class ListenTranscriptTest(unittest.TestCase):
             self.assertIn("previous turn mentioned a problem", self.box.draft["feedback"])
             self.assertIn("7.5 semitones", self.box.draft["explanation"])
             self.audio(4, "The door is open.", {"pitch_span": 6.8})
-            self.assertEqual(self.box.draft["tone_label"], "Possibly animated")
-            self.assertEqual(self.box.draft["feedback"], "They said “The door is open”. The next step is unclear.")
+            self.assertEqual(self.box.draft["tone_label"], "Animated")
+            self.assertEqual(self.box.draft["feedback"], "")
             self.assertIn("6.8 semitones", self.box.draft["explanation"])
             self.audio(5, "It is loud in here.", {"pitch_span": 6.8})
             self.assertEqual(self.box.draft["text"], "Would you like me to change something about the noise?")
             self.assertIn("describing the noise or asking for a change", self.box.draft["feedback"])
 
-    def test_local_fallback_uses_a_short_excerpt_and_keeps_the_full_transcript(self):
+    def test_local_fallback_keeps_the_full_transcript_without_an_echo(self):
         self.pair_box(listen_mode="context-first")
         self.box.configure_listen(self.box.token, enabled=False)
         source = "All the spare folders for the group are still on the table by the far window."
         self.audio(1, source, {})
         draft = self.box.draft
         self.assertEqual(draft["source"], source)
-        self.assertEqual(draft["feedback"], "They said “All the spare folders for the…”. The next step is unclear.")
+        self.assertEqual(draft["feedback"], "")
         self.assertEqual(draft["text"], "")
         self.assertLessEqual(display_word_count(draft["tone_label"], draft["feedback"]), DISPLAY_WORD_LIMIT)
 
     def test_local_listen_keeps_clear_questions_and_requests_read_only(self):
         self.box.configure_listen(self.box.token, enabled=False)
         for capture_id, phrase in enumerate(("How many minutes do I have?", "Could you close the door?",
-                                             "Would you like a break?", "The projector is on."), start=1):
+                                             "Would you like a break?"), start=1):
             with self.subTest(phrase=phrase):
                 self.audio(capture_id, phrase, {"pitch_span": 1.2, "words_per_second": 1.8})
                 self.assertEqual(self.box.draft["source"], phrase)
@@ -195,12 +291,12 @@ class ListenTranscriptTest(unittest.TestCase):
         self.assertIn("may be asking", self.box.draft["feedback"])
         self.assertEqual(self.box.draft["text"], "What change would help?")
 
-    def test_empty_transcripts_keep_a_private_tone_review(self):
+    def test_empty_transcripts_show_capture_status_without_a_tone(self):
         with patch("talk_box.request_feedback") as provider:
-            for capture_id, (mode, signal, message, tone) in enumerate((
-                ("clarify", {"reason": "low activity"}, "Clip too quiet", "Possibly neutral"),
-                ("clarify", {"delivery": {"pitch_span": 7}}, "No words recognized", "Possibly animated"),
-                ("compose", {"reason": "clip length"}, "Clip too short or incomplete", "Possibly neutral"),
+            for capture_id, (mode, signal, message) in enumerate((
+                ("clarify", {"reason": "low activity"}, "Clip too quiet"),
+                ("clarify", {"delivery": {"pitch_span": 7}}, "No words recognized"),
+                ("compose", {"reason": "clip length"}, "Clip too short or incomplete"),
             ), 1):
                 self.transcribe.return_value = ("", signal)
                 self.box.event(self.bridge, self.box.token, {"event": "audio", "mode": mode,
@@ -208,7 +304,8 @@ class ListenTranscriptTest(unittest.TestCase):
                 packet = self.bridge.send_state.call_args.args[0]
                 self.assertIn(message, packet["status"])
                 self.assertEqual((packet["capture_id"], packet["draft_capture_id"]), (capture_id, capture_id))
-                self.assertEqual(packet["listen_tone"], tone)
+                self.assertEqual(packet["listen_tone"], "")
+                self.assertEqual(packet["explanation"], "")
                 self.assertEqual(packet["draft"], "")
                 self.assertEqual(packet["listen_review"], mode == "clarify")
                 self.assertFalse(self.box.listen_history)
@@ -225,7 +322,7 @@ class ListenTranscriptTest(unittest.TestCase):
         with patch("talk_box.request_feedback", return_value=suggestion) as provider:
             self.audio(2, transcript, features)
             private = self.bridge.send_state.call_args.args[0]
-            self.assertEqual(private["listen_tone"], "Possible frustration")
+            self.assertEqual(private["listen_tone"], "Frustrated")
             self.assertEqual(private["listen_feedback"], suggestion.feedback)
             self.assertEqual(private["draft"], suggestion.question)
             self.assertEqual(provider.call_args.kwargs["features"], features)

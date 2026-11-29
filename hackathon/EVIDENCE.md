@@ -4,11 +4,11 @@ The [Listen evidence comparison](LISTEN-ABLATION.md) uses fixed transcripts acro
 
 ## Live-only build
 
-The paired BOX-3 supplied current microphone level and movement in the operator view. Eight of eight G9 polls contained live raw ADC data, with 360 samples in the latest window. The sensor reported adjust contact and the estimate and resting baseline stayed blank during this check.
+The paired BOX-3 supplied current microphone level and movement in the operator view. Eight of eight initial G9 polls contained live raw ADC data, with 360 samples in the latest window. The sensor requested steadier contact during that check. A later fingertip check produced a displayed reading after the signal settled.
 
 The previous check-in policy and the explicit rules returned the same profile for 173,720 engineering inputs covering mic changes, movement and activity. This comparison checks software behavior. The operating app uses physical sensor readings.
 
-The current build passed 112 Python tests, Chrome Listen and caregiver checks, the WebKit communication-only exchange, and 16 embedded screen references per touch controller. The 95 BPM boundary, unusable contact, and dismissal across USB recovery were exercised with scripted inputs. The unchanged Arduino-ESP32 4.0.0 BOX-3 firmware compiled in the earlier bench pass. The stage checker read the ten-slide backup deck, backup video, paper board and pilot cards.
+The current checkout passed 122 Python tests, Chrome Listen, caregiver and communication-only exchanges in Chrome and WebKit, and 16 embedded screen references per touch controller. The Chrome Listen test checked exact question playback with a voice stub and a recording refusal with scripted microphone input. The 95 BPM boundary, unusable contact, and dismissal across USB recovery were exercised with scripted inputs. The updated BOX-3 firmware compiled with Arduino-ESP32 4.0.0. The stage checker read the ten-slide backup deck, backup video, paper board and pilot cards.
 
 ## Physical BOX-3 regression check
 

@@ -18,6 +18,7 @@ constexpr int screenHeight = 240;
 const SPISettings displaySpiSettings(40000000, MSBFIRST, SPI_MODE0);
 SPIClass displayBus(HSPI);
 GFXcanvas16* canvas = nullptr;
+uint32_t screenRevision = 0;
 
 void writeDisplayCommand(uint8_t command, std::initializer_list<uint8_t> data = {}) {
   digitalWrite(lcdDc, LOW);
@@ -48,6 +49,7 @@ void flushDisplayRows(int first, int count) {
                          count * screenWidth * sizeof(uint16_t));
   digitalWrite(lcdCs, HIGH);
   displayBus.endTransaction();
+  if (++screenRevision == 0) ++screenRevision;
 }
 
 void startDisplay() {

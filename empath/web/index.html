@@ -24,49 +24,45 @@
       <h1 id="title" tabindex="-1">Listen</h1>
       <p>Read what someone said and choose what to ask.</p>
     </div>
-    <section class="card listening-card" aria-labelledby="transcript-title">
-      <div class="card-header">
-        <h2 id="transcript-title" tabindex="-1">Live captions</h2>
-        <p class="status" id="status" role="status" data-state="ready">Ready</p>
-      </div>
-      <div class="listening-actions">
-        <button id="listen" class="primary" type="button"><span class="record-icon" aria-hidden="true"></span><span id="listen-label">Start listening</span></button>
-        <button id="large-captions" class="secondary-button" type="button" aria-pressed="false">Large captions</button>
-        <button type="button" id="clear" class="quiet" disabled>Clear captions</button>
-      </div>
-      <p id="error" class="error" role="alert" hidden></p>
-      <p id="empty" class="caption-empty">Start when the speaker is ready. Speech stays on this Mac.</p>
-      <div id="turns" class="turns" role="log" aria-label="Live captions" aria-relevant="additions" tabindex="0"></div>
-    </section>
+    <div class="listen-stage">
+      <section class="card listening-card" aria-labelledby="transcript-title">
+        <div class="card-header">
+          <h2 id="transcript-title" tabindex="-1">Live captions</h2>
+          <p class="status" id="status" role="status" data-state="ready">Ready</p>
+        </div>
+        <div class="listening-actions">
+          <button id="listen" class="primary" type="button"><span class="record-icon" aria-hidden="true"></span><span id="listen-label">Start listening</span></button>
+          <button id="large-captions" class="secondary-button" type="button" aria-pressed="false">Expand Listen</button>
+          <button type="button" id="clear" class="quiet" disabled>Clear captions</button>
+        </div>
+        <p id="error" class="error" role="alert" hidden></p>
+        <p id="empty" class="caption-empty">Start when the speaker is ready. Speech stays on this Mac.</p>
+        <div id="turns" class="turns" role="log" aria-label="Live captions" aria-relevant="additions" tabindex="0"></div>
+      </section>
 
-    <aside class="card cue" id="cue" aria-labelledby="cue-title">
-      <div class="card-header"><h2 id="cue-title">A question to ask</h2></div>
-      <p id="cue-empty" class="empty">A suggestion may appear when the words are unclear.</p>
-      <div id="cue-content" hidden>
-        <div id="clarification" class="clarification" hidden>
-          <h3 class="sr-only">You could ask</h3><p id="clarification-text"></p>
+      <aside class="card cue" id="cue" aria-labelledby="cue-title">
+        <div class="card-header"><h2 id="cue-title">A question to ask</h2></div>
+        <p id="cue-empty" class="empty">A suggestion may appear when the words are unclear.</p>
+        <div id="cue-content" hidden>
+          <div id="clarification" class="clarification" hidden>
+            <h3 class="sr-only">You could ask</h3><p id="clarification-text"></p>
+            <button id="ask-aloud" class="secondary-button" type="button" disabled>Ask aloud</button>
+            <p id="ask-aloud-unavailable" class="empty" hidden>Local speech is unavailable in this browser.</p>
+          </div>
+          <p id="explanation" class="explanation"></p>
         </div>
-        <p id="explanation" class="explanation"></p>
-        <details class="comparison">
-          <summary>Words and delivery</summary>
-          <p id="interpretation" class="interpretation"></p>
-          <dl class="cue-facts">
-            <div><dt>Literal wording</dt><dd id="literal"></dd></div>
-            <div><dt>Vocal tone</dt><dd id="tone"></dd></div>
-          </dl>
-        </details>
-      </div>
-      <div class="card-actions">
-        <button id="pulse-support" class="secondary-button" type="button">Request a pause</button>
-      </div>
-      <div id="pulse-notice" class="clarification" hidden>
-        <p id="pulse-notice-text" role="status">Pause whenever you're ready.</p>
-        <div class="card-actions checkin-actions">
-          <a class="secondary-button" href="/communicate" target="_blank" rel="noopener noreferrer">Open Quick Words</a>
-          <button id="pulse-dismiss" class="quiet" type="button">Dismiss</button>
+        <div class="card-actions">
+          <button id="pulse-support" class="secondary-button" type="button">Pause options</button>
         </div>
-      </div>
-    </aside>
+        <div id="pulse-notice" class="clarification" hidden>
+          <p id="pulse-notice-text" role="status">Pause whenever you're ready.</p>
+          <div class="card-actions checkin-actions">
+            <a class="secondary-button" href="/communicate" target="_blank" rel="noopener noreferrer">Open Quick Words</a>
+            <button id="pulse-dismiss" class="quiet" type="button">Dismiss</button>
+          </div>
+        </div>
+      </aside>
+    </div>
     <details class="utility-disclosure" id="listen-options">
       <summary>Listening options</summary>
       <div class="card-actions">
@@ -83,6 +79,14 @@
         <a href="/pilot">Paired adult pilot</a>
       </div>
       <div id="operator-analysis" hidden>
+        <details class="comparison">
+          <summary>Words and delivery</summary>
+          <p id="interpretation" class="interpretation"></p>
+          <dl class="cue-facts">
+            <div><dt>Literal wording</dt><dd id="literal"></dd></div>
+            <div><dt>Vocal tone</dt><dd id="tone"></dd></div>
+          </dl>
+        </details>
       <details class="comparison">
         <summary>Text-only comparison</summary>
         <p id="text-interpretation"></p><p id="text-explanation"></p>

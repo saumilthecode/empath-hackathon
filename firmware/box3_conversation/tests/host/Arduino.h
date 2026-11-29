@@ -116,6 +116,7 @@ class TestSerial {
   void begin(unsigned long) {}
   explicit operator bool() const { return true; }
   int available() const { return static_cast<int>(input.size()); }
+  int availableForWrite() const { return 4096; }
   int read() {
     if (input.empty()) return -1;
     const uint8_t byte = input.front();

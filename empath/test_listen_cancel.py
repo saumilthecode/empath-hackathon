@@ -114,7 +114,7 @@ class ListenCancelTest(unittest.TestCase):
                 state = self.bridge.send_state.call_args.args[0]
                 self.assertIn("Speech recognition", state["status"])
                 self.assertEqual((state["capture_id"], state["draft_capture_id"]), (11, 11))
-                self.assertEqual(state["listen_tone"], "Possibly neutral")
+                self.assertEqual(state["listen_tone"], "")
                 self.assertEqual(state["transcript"], "")
             finally:
                 release.set()

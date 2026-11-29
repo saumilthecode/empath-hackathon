@@ -16,6 +16,63 @@ from talk_box import TalkBox
 from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
 
 
+class ScreenFramesTest(unittest.TestCase):
+    def complete_frame(self, frames, revision):
+        fields = {"view": frames.view, "revision": revision}
+        frames.accept({**fields, "content": revision, "words": ["Listen", "Earlier private words"],
+                       "controls": [["Ask aloud", True]]})
+        position = 0
+        while position < box3.SCREEN_PIXELS:
+            counts = [255] * min(80, (box3.SCREEN_PIXELS - position) // 255)
+            if not counts:
+                counts = [box3.SCREEN_PIXELS - position]
+            runs = bytes(byte for count in counts for byte in (count, 0x00, 0xF8))
+            frames.accept({**fields, "offset": position, "runs": base64.b64encode(runs).decode()})
+            position += sum(counts)
+            if position < box3.SCREEN_PIXELS:
+                self.assertIsNone(frames.latest)
+
+    def test_only_complete_ordered_frames_replace_the_preview(self):
+        frames = box3.ScreenFrames(view=1)
+        self.complete_frame(frames, 3)
+        self.assertEqual(frames.latest[0], 3)
+        self.assertEqual(frames.latest[2:], (["Listen", "Earlier private words"], [["Ask aloud", True]]))
+        rendered = base64.b64decode(frames.latest[1])
+        self.assertEqual(sum(rendered[::3]), box3.SCREEN_PIXELS)
+        frames.accept({"view": 2, "revision": 4, "content": 4, "words": ["Ignored"], "controls": []})
+        self.assertEqual(frames.latest[0], 3)
+        fields = {"view": 1, "revision": 4}
+        frames.accept({**fields, "content": 3, "words": ["Listen"], "controls": []})
+        self.assertEqual(frames.latest[0], 3)
+        frames.accept({**fields, "content": 4, "words": ["Home"], "controls": []})
+        frames.accept({**fields, "offset": 3, "runs": "/wD4"})
+        frames.accept({**fields, "offset": 0, "runs": "AAD4"})
+        self.assertIsNone(frames.latest)
+
+    def test_reopened_mirror_requires_a_fresh_frame_and_matching_confirmation(self):
+        bridge = box3.BoxBridge(Mock())
+        link = bridge._connection = box3._Connection("fixture", generation=1)
+        link.ready.set()
+        link.hardware["screen_text"] = True
+        with patch.object(bridge, "_send", return_value=True) as send, patch("box3.time.monotonic") as now:
+            now.return_value = 10
+            self.assertIsNone(bridge.screen(1, ""))
+            self.complete_frame(link.screen_frames, 7)
+            self.assertEqual(bridge.screen(1, "")["words"], ["Listen", "Earlier private words"])
+            now.return_value = 12
+            self.assertIsNone(bridge.screen(1, "1:7"))
+            link.screen_frames.accept({"view": 1, "revision": 7, "current": True})
+            ack = bridge.screen(1, "1:7")
+            self.assertEqual((ack["id"], ack["view"]), ("1:7", 1))
+            self.assertNotIn("runs", ack)
+            self.assertIsNone(bridge.screen(2, ""))
+            send.assert_called_with(link, ({"state": "screen_request", "view": 2, "after": 0},))
+            link.screen_frames.accept({"view": 1, "revision": 7, "current": True})
+            self.assertIsNone(bridge.screen(2, ""))
+            self.complete_frame(link.screen_frames, 7)
+            self.assertEqual(bridge.screen(2, "")["view"], 2)
+
+
 class CareBoxTest(unittest.TestCase):
     def setUp(self):
         self.sessions = ExpressSessions()
@@ -60,7 +117,7 @@ class CareBoxTest(unittest.TestCase):
         self.event("audio", mode="compose", pcm=b"test")
         draft = self.box.draft
         self.assertTrue(draft["recorded"])
-        self.assertEqual(self.bridge.send_state.call_args.args[0]["listen_tone"], "Possibly neutral")
+        self.assertEqual(self.bridge.send_state.call_args.args[0]["listen_tone"], "Matter-of-fact")
         self.assertFalse(draft["listen"])
         self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
         self.event("share", draft_id=draft["id"])
@@ -133,7 +190,7 @@ class CareBoxTest(unittest.TestCase):
         self.assertEqual(self.box.draft["feedback_source"], "ai")
         self.assertEqual(self.box.draft["text"], "Should we stop now?")
         self.assertIn("end soon", self.bridge.send_state.call_args.args[0]["listen_feedback"])
-        self.assertEqual(self.bridge.send_state.call_args.args[0]["listen_tone"], "The wording sounds direct")
+        self.assertEqual(self.bridge.send_state.call_args.args[0]["listen_tone"], "Direct")
         self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
         with patch("talk_box.request_feedback", return_value=None):
             self.event("audio", mode="clarify", pcm=b"test")
@@ -149,7 +206,7 @@ class CareBoxTest(unittest.TestCase):
             self.event("audio", mode="clarify", pcm=b"test")
         request.assert_not_called()
         self.assertEqual(self.box.draft["text"], "")
-        self.assertIn("no", self.box.draft["feedback"])
+        self.assertIn("stop", self.box.draft["feedback"])
 
     def test_clear_yes_leaves_the_original_without_a_followup(self):
         self.box.configure_listen(self.owner, enabled=True, api_key="test-only")

@@ -1,3 +1,4 @@
+import { localVoice } from "/conversation-mic.js";
 import { captionCount, clearSession, downloadSession, recordCaption } from "/session-export.js";
 
 const field = (id) => document.getElementById(id);
@@ -8,6 +9,8 @@ const error = field("error");
 const turns = field("turns");
 const pause = field("pulse-support");
 const pauseNotice = field("pulse-notice");
+const askAloud = field("ask-aloud");
+const synth = window.speechSynthesis;
 
 pause.addEventListener("click", () => {
   pauseNotice.hidden = false;
@@ -25,6 +28,9 @@ let pending = 0;
 let queue = Promise.resolve();
 let latestClip;
 let captureRevision = 0;
+let listenRevision = 0;
+let refused = false;
+let spokenQuestion;
 
 function updateStatus() {
   listen.disabled = starting;
@@ -34,15 +40,66 @@ function updateStatus() {
   field("clear").disabled = !captionCount() || Boolean(recording) || starting || pending > 0;
   field("export").disabled = !captionCount();
   const calibrating = recording && !recording.detector.ready;
-  const message = starting ? "Connecting microphone…" : calibrating ? "Checking room noise…" : pending ? "Analyzing speech…" : recording ? "Listening" : "Ready";
+  const message = refused ? "Listening stopped at the speaker’s request." : starting ? "Connecting microphone…" :
+    calibrating ? "Checking room noise…" : pending ? "Analyzing speech…" : recording ? "Listening" : "Ready";
   if (message !== status.textContent) status.textContent = message;
-  status.dataset.state = starting || calibrating || pending ? "processing" : recording ? "live" : "ready";
+  status.dataset.state = refused ? "ready" : starting || calibrating || pending ? "processing" : recording ? "live" : "ready";
+  updateVoice();
 }
 
 function showError(message) {
   error.textContent = message;
   error.hidden = !message;
 }
+
+function updateVoice() {
+  const available = Boolean(localVoice() && window.SpeechSynthesisUtterance);
+  askAloud.disabled = starting || !available;
+  field("ask-aloud-unavailable").hidden = available;
+}
+
+function setQuestion(question = "") {
+  field("clarification").hidden = !question;
+  field("clarification-text").textContent = question;
+}
+
+function finishSpeaking() {
+  spokenQuestion = undefined;
+  askAloud.textContent = "Ask aloud";
+}
+
+function stopSpeaking() {
+  if (!spokenQuestion) return;
+  finishSpeaking();
+  synth.cancel();
+}
+
+askAloud.addEventListener("click", () => {
+  if (spokenQuestion) {
+    stopSpeaking();
+    return;
+  }
+  const voice = localVoice();
+  const question = field("clarification-text").textContent;
+  if (!voice || !question) return;
+  listenRevision++;
+  stop({ flush: false });
+  const speech = new SpeechSynthesisUtterance(question);
+  speech.voice = voice;
+  speech.lang = voice.lang;
+  speech.addEventListener("end", () => {
+    if (spokenQuestion === speech) finishSpeaking();
+  }, { once: true });
+  speech.addEventListener("error", () => {
+    if (spokenQuestion !== speech) return;
+    finishSpeaking();
+    showError("The Mac could not speak this question. The words are still on screen.");
+  }, { once: true });
+  spokenQuestion = speech;
+  askAloud.textContent = "Stop speaking";
+  synth.speak(speech);
+});
+synth?.addEventListener("voiceschanged", updateVoice);
 
 async function refreshMicrophones() {
   if (!navigator.mediaDevices?.enumerateDevices) return;
@@ -80,6 +137,7 @@ function renderCaption(cue, lastVoicedFrameAt) {
 
   field("operator-analysis").hidden = !cue.features;
   if (!cue.features) {
+    setQuestion();
     field("cue-content").hidden = true;
     field("cue-empty").textContent = "Cues are unavailable for this phrase.";
     field("cue-empty").hidden = false;
@@ -92,8 +150,7 @@ function renderCaption(cue, lastVoicedFrameAt) {
   field("literal").textContent = cue.literal_sentiment;
   field("tone").textContent = cue.vocal_tone;
   field("explanation").textContent = cue.explanation;
-  field("clarification").hidden = !cue.clarification;
-  field("clarification-text").textContent = cue.clarification || "";
+  setQuestion(cue.clarification || "");
   field("text-interpretation").textContent = cue.text_only.interpretation;
   field("text-explanation").textContent = cue.text_only.explanation;
   field("pitch-range").textContent = cue.features.pitch_span === null ? "Unavailable" : `${cue.features.pitch_span} semitones`;
@@ -157,9 +214,11 @@ function submitPhrase(frames, lastVoicedFrameAt) {
     return;
   }
   const revision = field("keep-clip").checked ? captureRevision : null;
+  const listening = listenRevision;
   pending++;
   updateStatus();
   queue = queue.then(async () => {
+    if (listening !== listenRevision) return;
     const pcm = pcmBytes(frames);
     const response = await fetch("/api/analyze", {
       method: "POST",
@@ -168,7 +227,22 @@ function submitPhrase(frames, lastVoicedFrameAt) {
       signal: AbortSignal.timeout(30_000),
     });
     const cue = await response.json();
+    if (listening !== listenRevision) return;
     if (!response.ok) throw new Error(cue.error);
+    if (cue.recording_refused) {
+      listenRevision++;
+      refused = true;
+      stop({ flush: false });
+      stopSpeaking();
+      history.length = 0;
+      discardClip();
+      setQuestion();
+      field("cue-content").hidden = true;
+      field("cue-empty").hidden = true;
+      field("operator-analysis").hidden = true;
+      showError("");
+      return;
+    }
     if (cue.transcript) {
       renderCaption(cue, lastVoicedFrameAt);
       if (revision === captureRevision && field("keep-clip").checked) {
@@ -180,7 +254,9 @@ function submitPhrase(frames, lastVoicedFrameAt) {
       showError("");
     }
   }).catch((failure) => {
-    showError(failure.message === "Failed to fetch" ? "Could not reach the local transcription server." : failure.message);
+    if (listening === listenRevision) {
+      showError(failure.message === "Failed to fetch" ? "Could not reach the local transcription server." : failure.message);
+    }
   }).finally(() => {
     pending--;
     updateStatus();
@@ -250,6 +326,9 @@ async function start() {
     showError("Open this local page in a browser with microphone support.");
     return;
   }
+  const listening = listenRevision;
+  refused = false;
+  stopSpeaking();
   starting = true;
   showError("");
   updateStatus();
@@ -265,6 +344,11 @@ async function start() {
       audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
         ...(inputId ? { deviceId: { exact: inputId } } : {}) },
     });
+    if (listening !== listenRevision) {
+      stream.getTracks().forEach((track) => track.stop());
+      context.close();
+      return;
+    }
     const source = context.createMediaStreamSource(stream);
     const tap = new AudioWorkletNode(context, "pcm-frames", { channelCount: 1 });
     const detector = new PhraseDetector();
@@ -294,10 +378,11 @@ async function start() {
   }
 }
 
-function stop() {
+function stop({ flush = true } = {}) {
+  if (!recording) return;
   const { context, stream, tap, source, detector } = recording;
   recording = null;
-  detector.flush();
+  if (flush) detector.flush();
   tap.port.close();
   source.disconnect();
   tap.disconnect();
@@ -313,10 +398,13 @@ field("show-cues").addEventListener("change", (event) => {
 field("large-captions").addEventListener("click", (event) => {
   const pressed = event.currentTarget.getAttribute("aria-pressed") !== "true";
   event.currentTarget.setAttribute("aria-pressed", String(pressed));
+  event.currentTarget.textContent = pressed ? "Reduce Listen" : "Expand Listen";
   document.body.classList.toggle("large-captions", pressed);
   turns.scrollTop = turns.scrollHeight;
 });
 field("clear").addEventListener("click", () => {
+  stopSpeaking();
+  setQuestion();
   history.length = 0;
   clearSession();
   discardClip();

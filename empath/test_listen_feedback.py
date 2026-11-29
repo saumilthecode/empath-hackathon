@@ -162,7 +162,10 @@ class ListenFeedbackTest(unittest.TestCase):
         reply = {"tone": "straightforward", "tone_quote": None, "context_quote": None,
                  "feedback": "word " * 16, "question": "Would you like me to try reading the whole message?"}
         self.assertIsNotNone(feedback_payload(reply))
-        self.assertIsNone(feedback_payload({**reply, "feedback": "word " * 17, "question": None}))
+        self.assertIsNone(feedback_payload({**reply, "feedback": "word " * 17}))
+        self.assertIsNotNone(feedback_payload({**reply, "feedback": "word " * 18, "question": None}))
+        self.assertIsNotNone(feedback_payload({**reply, "feedback": "word " * 20, "question": None}))
+        self.assertIsNone(feedback_payload({**reply, "feedback": "word " * 21, "question": None}))
         self.assertIsNone(feedback_payload({**reply, "feedback": "No proper tone identified.", "question": None}))
         self.assertIsNone(feedback_payload({**reply, "feedback": "!"}))
         self.assertIsNone(feedback_payload({**reply, "question": "?"}))

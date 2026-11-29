@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from cues import SAMPLE_RATE, analyze_cues
-from conversation import TEXT_LIMIT, assist
+from conversation import TEXT_LIMIT, assist, clear_reply, recording_refusal
 
 
 class ConversationTests(unittest.TestCase):
@@ -59,6 +59,35 @@ class ConversationTests(unittest.TestCase):
                 self.assertEqual(result["source"], source)
                 self.assertEqual(result["draft"], "")
                 self.assertTrue(result["explanation"])
+
+    def test_mixed_replies_keep_the_full_words_without_a_refusal_label(self):
+        for source in ("No, that works for me.", "No, I meant the blue folder."):
+            with self.subTest(source=source):
+                result = assist("clarify", source)
+                self.assertEqual(result["source"], source)
+                self.assertFalse(clear_reply(source))
+                self.assertEqual(result["draft"], "")
+
+    def test_recording_refusal_is_specific_and_can_occur_inside_a_clip(self):
+        self.assertTrue(recording_refusal("Wait a second. Please stop recording me. Here is something private."))
+        self.assertTrue(recording_refusal("No, I do not consent to being recorded."))
+        self.assertTrue(recording_refusal("Could you please not film me?"))
+        self.assertFalse(recording_refusal("No, thanks."))
+        self.assertFalse(recording_refusal("The sign says ‘Do not record.’"))
+
+    def test_offline_listen_can_use_a_single_previous_object(self):
+        source = "Could you bring it later?"
+        for previous, reference in (("I left the blue folder by the door.", "blue folder"),
+                                    ("We put the USB cable near the laptop.", "USB cable"),
+                                    ("I left the blue folder and the red folder by the door.", None),
+                                    ("I left the blue folder by the door. I put the notebook there too.", None),
+                                    ("", None)):
+            with self.subTest(previous=previous):
+                result = assist("clarify", source, previous)
+                expected = f"When would you like me to bring the {reference}?" if reference else "What time do you mean by “later”?"
+                self.assertEqual(result["draft"], expected)
+                cue = analyze_cues(source, np.zeros(SAMPLE_RATE), [previous])
+                self.assertEqual(cue["clarification"], expected)
 
     def test_timing_questions_stay_read_only_but_flexible_requests_can_be_checked(self):
         for source in ("How soon should I be ready?", "How many minutes do I have?", "How much time is left?"):

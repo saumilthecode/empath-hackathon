@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from box3 import MAX_CAPTURE_BYTES, SAMPLE_RATE, ports as box_ports
 from care_box import CareBoxSession, NOTICE_TEXT, pulse_notice, sense_diagnostics
-from conversation import TEXT_LIMIT
+from conversation import TEXT_LIMIT, recording_refusal
 from express import ExpressSessions
 from listen_feedback import ListenSettings
 from talk_box import ACOUSTIC_ENHANCED, CONTEXT_FIRST, TalkBox
@@ -162,6 +162,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         try:
             transcript = transcribe(self.server.model, self.server.inference_lock, audio)
+            if transcript and recording_refusal(transcript):
+                self.send_json({"transcript": "", "recording_refused": True})
+                return
             response = {"transcript": transcript}
             if transcript:
                 try:
@@ -278,6 +281,10 @@ class RequestHandler(BaseHTTPRequestHandler):
                 if type(enabled) is not bool:
                     raise ValueError("Choose whether to sample room sound and turtle motion.")
                 box.set_room_monitor(token, enabled, recalibrate=body.get("recalibrate") is True)
+            screen_view, screen_after = body.get("screen_view"), body.get("screen_after", "")
+            if (action == "status" and state["active"] and type(screen_view) is int and 0 < screen_view < 2**32
+                    and isinstance(screen_after, str) and len(screen_after) <= 32):
+                return {**state, "box": box.snapshot(token, screen_view=screen_view, screen_after=screen_after)}
             return {**state, "box": box.snapshot(token)}
         message_id = body.get("message_id")
         if action == "context":
@@ -433,7 +440,7 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--model", default="tiny.en", choices=("tiny.en", "base.en", "small.en"))
     parser.add_argument("--printer-demo", action="store_true",
-                        help="Use the scripted printer reply for repeat takes during recording.")
+                        help="Use the scripted reply for the two-turn printer rehearsal.")
     parser.add_argument("--communication-only", action="store_true", help="Start without captions, a model or the sensor.")
     args = parser.parse_args()
     pitch_method = os.environ.get("EMPATH_LISTEN_PITCH", "praat")

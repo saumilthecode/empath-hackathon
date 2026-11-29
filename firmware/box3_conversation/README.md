@@ -4,7 +4,9 @@ The BOX-3 uses its built-in touchscreen, dual microphones, speaker and motion se
 
 Pair from **Operator tools → Connect the turtle’s BOX-3** in the Mac’s Quick Words view. On the turtle, tap **Listen** and **Done** to process a short clip. The first screen shows a tentative tone. Swipe for the transcript and details. **Ask aloud** plays a suggested question when one is available. **Quick Words** opens the board and each tile speaks a phrase through the built-in speaker. **All Words** keeps every phrase in a stable order. **Share to Mac** opens a separate confirmation. [Turtle assembly and rehearsal](../../hardware/plush-turtle/README.md)
 
-Sensing starts with the paired turtle. The device shows a single short highlight when an invitation opens the board. **Not now** dismisses it. Four prioritized words can change with the context each time the board opens. **Use fixed order** in **All words** keeps the short board fixed until the device restarts or the user chooses **Use suggestions**.
+After pairing, choose **Enlarge turtle view** to see the actual 320 × 240 screen on the Mac. The view includes private Listen reviews. Use the turtle to tap and scroll.
+
+Sensing starts with the paired turtle. The device shows a single short highlight when an invitation opens the board. **Not now** dismisses it. The four main tiles start in fixed positions, and an invitation can outline a relevant tile. In **All words**, choose **Use suggestions** to opt into contextual choices. The turtle saves the selected order mode across restarts.
 
 Choose **Enable pulse check-ins** in Quick Words, then open **Operator tools → Pulse setup and calibration** to see the source and waveform. Hold a fingertip lightly on the optical face and choose **Set resting baseline** when the estimate settles. The panel shows live ADC counts and the waveform before a steady estimate is available.
 
@@ -27,7 +29,7 @@ Use the data port on the handheld unit. Identify the specific BOX-3 port before 
 
 1. In Quick Words, open **Operator tools** and connect the BOX‑3 under **Connect the turtle’s BOX-3**. The touchscreen shows **Listen**, **Quick Words** and **Pulse**.
 2. Tap **Listen** and briefly speak near the BOX‑3. Choose **Done** and check the tone beside the first review. Try **My words → Stop → Use clip** and check the tone above the private draft. A quiet or very short clip should open a review with a tone and retry guidance. **Cancel** during recording or processing returns Home. The BOX mute button gates the microphone.
-3. Tap **Quick words** and a message to hear it. Open **All words** to reach both pages, and select **Use fixed order** if you want the four tiles to stay in the same positions as the context changes. To send the spoken phrase to the caregiver, choose **Share to Mac**, then **Share**.
+3. Tap **Quick words** and a message to hear it. Open **All words** to reach both pages and select **Use suggestions** if you want the short board to follow context. To send the spoken phrase to the caregiver, choose **Share to Mac**, then **Share**.
 4. Open **Pulse** and watch the live reading settle with steady fingertip contact. Lift your finger and check that the current BPM disappears. For the two-port recovery, spare-board and mounted checks, follow the [plush acceptance steps](../../hardware/plush-turtle/README.md#usb-recovery-and-mounted-pulse-checks).
 
 The prototype BOX-3 passed the USB handshake, touchscreen clarification and sharing, and audible playback. The pin and controller mappings follow the [Espressif BOX-3 BSP](https://github.com/espressif/esp-bsp/tree/master/bsp/esp-box-3) and [BOX-3 mainboard schematic](https://github.com/espressif/esp-box/blob/master/hardware/SCH_ESP32-S3-BOX-3_V1.0/SCH_ESP32-S3-BOX-3-MB_V1.1_20230808.pdf).
@@ -35,6 +37,8 @@ The prototype BOX-3 passed the USB handshake, touchscreen clarification and shar
 ## USB protocol
 
 Newline-delimited JSON runs on native USB CDC at a nominal 115200. The host sends `{"state":"probe"}` and the BOX replies with `event:ready`, the touch I²C address, and I²S, codec and mute flags. After that handshake, the Mac can recover the same USB vendor, product, and serial number on a changed device path when the match is unique. The host sends `state:ready` with `incoming`, `draft`, `draft_id`, `transcript`, `explanation`, boolean `recorded`, `status` and `capture_revision`. A private review can have source words and an explanation with an empty `draft`. Its `draft_id`, when present, allows **Dismiss** to clear the review. The revision advances when the Mac finishes handling a clip. Send `state:keepalive` every two seconds and `state:idle` when disconnecting. The BOX clears the active view after eight seconds without a host heartbeat.
+
+The Mac requests a confirmed screen with `state:screen_request`, a `view` number for this opening, and the last complete `after` revision. Firmware with `screen_text:true` sends `event:screen` with the screen words, controls and `content` revision, then ordered RGB565 runs for the same view and frame revision. The content revision changes when a full screen is redrawn. The frame revision also advances while a wearer scrolls. Each run contains a one-byte count and a two-byte little-endian colour. An unchanged screen gets a `current:true` confirmation. The browser waits for a frame for its current opening and clears an image when confirmations stop. **Full text** enlarges the same screen’s words and controls.
 
 **Clarify** emits `event:clarify`. **Share** and **Discard draft** emit `event:share` and `event:discard` with the reviewed `draft_id`. **Hear aloud** emits `event:hear` with `target:incoming` or `target:draft`.
 

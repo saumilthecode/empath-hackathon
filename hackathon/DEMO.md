@@ -17,7 +17,9 @@ The teacher says “Let’s wrap up soon.” The student uses **Listen** to ask 
 
 The student can choose **Quick words → Too loud** to speak through the turtle. If the short board offers other phrases, open **All words** for the fixed choices. To show the handoff, choose **Share to Mac → Share** after playback. The caregiver’s reply goes back to the BOX‑3. Under **Feedback**, choose **Hear reply** and then say whether the support helped. The child’s browser also offers feedback. Capture or mirror a student screen only for a planned view with a consenting adult and scripted text.
 
-4. For the optional sensor segment, open **Pulse check-ins → Enable pulse check-ins** on Quick Words, then open **Operator tools → Pulse setup and calibration**. The adult role-player rests a fingertip lightly on the sensor. Choose **Set resting baseline** when the estimate is steady. Pulse works before a caregiver view is opened. **Check in → Choose a message** opens the board on demand. A new wearer session starts with a fresh estimate and baseline.
+On the Mac’s Quick Words page, **Enlarge turtle view** fits the whole live touchscreen alongside heart rate, room sound, movement, temperature and humidity when available. **Full text** shows the current screen’s labels and buttons, including text below the fold in a Listen review.
+
+4. Pulse check-ins start when the BOX-3 connects. With the adult role-player’s consent, have them rest a fingertip lightly on the sensor. Use **Operator tools → Pulse setup and calibration → Set resting baseline** when the estimate is steady. The wearer can turn off pulse check-ins on Quick Words. **Check in → Choose a message** opens the board on demand. A new wearer session starts with a fresh estimate and baseline.
 5. Run the [stage preflight](STAGE-CHECK.md), then try the live flow once with USB and once with the sensor disconnected. Put the backup video and projection PDF on the desktop. Print the [paper choice board](emexpress-paper-board.pdf) on A4. Turn off notifications, stop background apps using the serial port, and confirm the projector displays the intended window.
 
 ## Primary stage exchange on the turtle
@@ -27,9 +29,9 @@ The student can choose **Quick words → Too loud** to speak through the turtle.
 3. The teacher reads the shared message, selects **Offer a quieter space**, and invites the student to the quieter table. The student chooses **Feedback → Hear reply → That helped**. The browser’s **End sharing** clears the projection. The student can also ask for more help.
 4. Use slide 7 for the sensor explanation. With the adult role-player’s consent, show the live raw G9 waveform and the signal-quality status. If the contact is unsteady, the plot remains useful for setup and the BPM stays blank. Continue with **Check in** if the automatic invitation takes too long.
 
-The BOX-3 measures relative room sound with its built-in mic and movement with its accelerometer. Local Whisper processes deliberately submitted Listen and My Words clips. The optional configured LLM uses text and session context, with delivery measurements depending on the mode. The source label identifies an AI suggestion or local fallback.
+The BOX-3 measures relative room sound with its built-in mic and movement with its accelerometer. Local Whisper processes deliberately submitted Listen and My Words clips. The optional configured LLM uses text and session context, with delivery measurements depending on the mode. Listen provider settings in Operator tools reports the latest review’s source.
 
-For judge-chosen dialogue, start the standard server described above. Offline Listen covers recognizable wording patterns such as open-ended timing. The printer video uses the `--printer-demo` flag, which presets the tone for “That’s wonderful.”
+Use the standard server for judge-chosen dialogue. Offline Listen covers recognizable wording patterns such as open-ended timing and can carry over a single clear object from the preceding turn. The printer video uses the opt-in `--printer-demo` preset for the two-turn printer exchange. On the Mac’s Listen page, **Expand Listen** gives captions and the question more room. **Ask aloud** reads the displayed question through a local voice when one is available.
 
 ## Main scene · noisy classroom
 
@@ -62,7 +64,7 @@ Use this role-play to show how a student can correct an accommodation. Use the p
 1. Pair the turtle from **Operator tools**. Open **Check-in diagnostics** and rest it in a quiet room while the baseline settles. If the first readings were taken in a noisy room, choose **Reset quiet baseline** under **Live room sensors**.
 2. Speak normally near the still turtle for several seconds. Show the change in relative mic level in dBFS. If it offers the green **What do you need?** board, choose a phrase or dismiss with **Not now**. In venue noise, open **Check in** manually if the system stays quiet.
 3. Move the turtle gently and observe its measurement in mg. The wearer can open **All words** regardless of the readings.
-4. With consent, enable **Pulse check-ins** and place a fingertip lightly on the sensor. In **Pulse setup and calibration**, verify that the waveform and ADC counts respond. A steady estimate enables **Set resting baseline**. Lift the finger and verify that the BPM clears. The stage example can use sound and movement while Pulse is off.
+4. With consent, place a fingertip lightly on the sensor. In **Pulse setup and calibration**, verify that the waveform and ADC counts respond. A steady estimate enables **Set resting baseline**. Lift the finger and verify that the BPM clears. The stage example can use sound and movement while Pulse is off.
 
 The readings and the reason for the current recommendation appear in the local operator view. Project only the caregiver window during the handoff.
 

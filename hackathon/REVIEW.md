@@ -19,7 +19,7 @@ Use the tracked files at that commit. The project is reviewable without API keys
 | Turtle Quick Words | [Pulse reader](../empath/pulse.py), [live check-in rules](../empath/turtle_checkin.py), [caregiver session](../empath/express.py), [firmware](../firmware/box3_conversation/box3_conversation.ino) | Live G9 pulse, relative room sound and movement. Trace unavailable input, a sustained change, private dismissal, one-tap speech and explicit sharing. Check that a caregiver only sees the confirmed request and can respond. |
 | Browser fallback | [Wearer and caregiver code](../empath/web/care.js), [choice labels](../empath/web/care-options.json) | Check the exchange on keyboard and at 320 px with enlarged text. Try a mismatched offer, a revised request and revocation. |
 
-The exact printer example has a preset interpretation. `--printer-demo` also allows repeat takes of its reply without the preceding turn. Test general Listen behavior with other phrases, including a clear refusal and an unfamiliar indirect request. [Evidence and limitations](LISTEN-ABLATION.md)
+The optional `--printer-demo` preset requires the printer setback and its reply. Operator tools label that result **Scripted rehearsal**. Use standard mode to test a clear refusal, an unfamiliar indirect request or ordinary praise. [Evidence and limitations](LISTEN-ABLATION.md)
 
 ## Run what the environment supports
 

@@ -39,11 +39,20 @@ _CLOCK_CLARIFICATION = re.compile(
     r"\b(?:soon|later|shortly|in a moment)\s*[,–—]\s*(?:at|by)\s+"
     r"(?:noon|midnight|\d{1,2}:[0-5]\d(?:\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?)\s*[.!]?$"
 )
+_SPECIFIC_TIMING = re.compile(
+    r"\b(?:noon|midnight|right now|immediately|\d{1,2}:\d{2}|\d{1,2}\s*[ap]\.?m\.?|"
+    r"(?:\d+|one|two|three|four|five|ten|fifteen|twenty|thirty) (?:seconds?|minutes?|hours?)|"
+    r"(?:after|before) (?:lunch|class|the break)|(?:when|once) (?:the timer|this part|you finish|we finish))\b"
+)
+_UNRESOLVED_TIMING = re.compile(
+    r"\b(?:did(?:n't| not)|has(?:n't| not)|have(?:n't| not)) (?:say|said|specify|specified) when\b"
+)
 _REFERENCE = re.compile(r"\b(?:over there|that one|the other one|the usual|the next one)\b")
 _VAGUE_REQUEST = re.compile(r"\b(?:make it better|tighten it up|tidy up a bit|do better|"
                            r"fix it up|keep it short)\b")
 _QUOTATION = re.compile(r'''"[^"\r\n]*"|“[^”\r\n]*”|(?<!\w)'.*?'(?!\w)|(?<!\w)‘.*?’(?!\w)''')
 _AMBIGUOUS_SHORT_REPLIES = frozenset(("fine", "okay", "ok", "sure", "maybe", "i guess"))
+_GREETING = re.compile(r"(?:hello|hi|hey|good (?:morning|afternoon|evening))(?:[ ,.?!]+(?:hello|hi|hey|there))*[,.?!]*")
 
 _CLEAR_REPLIES = {
     "no": "The speaker said no.",
@@ -62,13 +71,24 @@ _CLEAR_REPLIES = {
     "yes thanks": "The speaker said yes.",
     "yes thank you": "The speaker said yes.",
 }
-_INITIAL_NO = re.compile(r"^(no|nope)(?:\s*[,!.:–—-]|\s+(?:thanks|thank you)\b)")
+_INITIAL_NO = re.compile(r"^(?:no|nope)(?:\s*[,!.:–—-]\s*|\s+(?=(?:thanks|thank you)\b))")
+_AFTER_NO = re.compile(r"^(?:thanks|thank you|i need|i(?:'d| would) (?:rather|prefer)|(?:can|could) we stop)\b")
 _REFUSAL = re.compile(r"^i(?:(?:'d| would) (?:rather|prefer) not| (?:don't|do not) (?:want|consent)|"
                       r"(?:'m| am) not comfortable| (?:won't|will not|(?:can't|cannot) (?:stay|come|go|do it|do that)))\b")
 _STOP = re.compile(r"^(?:(?:can|could|would|will) you )?(?:please,? )?(?:stop (?:touching|doing|saying|asking|"
                    r"talking|moving|recording|filming|photographing|listening|the|this|that|it)|"
                    r"(?:don't|do not|not) (?:touch|ask|move|tell|share|"
                    r"record|film|photograph|listen|take|open|use|turn|follow|interrupt)|leave me alone)\b")
+_RECORDING_STOP = re.compile(
+    r"^(?:(?:(?:can|could|would|will) (?:you|we) )?(?:please,? )?"
+    r"(?:stop (?:recording|filming|taping|photographing)|(?:don't|do not|not) (?:record|film|tape|photograph))|"
+    r"i (?:don't|do not) (?:consent to (?:being )?|want (?:to be |you to ))"
+    r"(?:record(?:ed)?|film(?:ed)?|tap(?:e|ed)|photograph(?:ed)?))\b"
+)
+_PREVIOUS_OBJECT = re.compile(
+    r"^(?:i|we) (?:left|put|placed|packed|found|kept) (?:the|a|an|my|our) "
+    r"([\w-]+(?: [\w-]+){0,3}?)(?= (?:by|on|at|near|beside|next to|inside|under|in)\b|$)", re.I
+)
 _COULD_USE = re.compile(r"\bcould use (?:another|some more|a little)\b")
 _INDIRECT = {
     "it's loud in here": ("describing the noise", "asking for a change",
@@ -115,11 +135,17 @@ def _normalize(text):
 
 
 def _direct_reply(text):
+    if recording_refusal(text):
+        return "The speaker asked to stop recording."
     reply = _CLEAR_REPLIES.get(text.rstrip(".!").strip().replace(",", ""))
     if reply:
         return reply
-    if refusal := _INITIAL_NO.match(text):
-        return f"The speaker opened with “{refusal[1]}.” Their full reply gives the context."
+    if opening := _INITIAL_NO.match(text):
+        text = text[opening.end():]
+        if reply := _CLEAR_REPLIES.get(text.rstrip(".!")):
+            return reply
+        if _AFTER_NO.match(text):
+            return "The speaker expressed a refusal or a limit."
     if _REFUSAL.match(text):
         return "The speaker expressed a refusal or a limit."
     if _STOP.match(text):
@@ -127,12 +153,30 @@ def _direct_reply(text):
     return ""
 
 
+def recording_refusal(source):
+    return any(_RECORDING_STOP.match(_INITIAL_NO.sub("", _normalize(part), count=1))
+               for part in re.split(r"(?<=[.!?])\s+|[\r\n]+", source))
+
+
 def clear_reply(source):
     return bool(_direct_reply(_normalize(source)))
 
 
 def is_ambiguous_short_reply(source):
-    return _normalize(source).rstrip(".!").strip() in _AMBIGUOUS_SHORT_REPLIES
+    replies = re.split(r"[.,!;]+", _normalize(source).rstrip(".!"))
+    return all(reply.strip() in _AMBIGUOUS_SHORT_REPLIES for reply in replies)
+
+
+def is_greeting(source):
+    return _GREETING.fullmatch(_normalize(source)) is not None
+
+
+def timing_is_open(source, feedback):
+    spoken = _normalize(_QUOTATION.sub(" … ", source))
+    explanation = _normalize(feedback)
+    return bool(_TIMING.search(spoken)) and not _SPECIFIC_TIMING.search(spoken) and (
+        bool(_UNRESOLVED_TIMING.search(explanation)) or not _SPECIFIC_TIMING.search(explanation)
+    )
 
 
 def _clarify(source, context):
@@ -140,6 +184,8 @@ def _clarify(source, context):
     phrase = text.rstrip(".!").strip()
     if reply := _direct_reply(text):
         return reply, ""
+    if is_greeting(text):
+        return "They’re saying hello.", ""
     if _WRAP_UP.fullmatch(phrase.rstrip("?")):
         return ("“Wrap up” means finish. “Soon” leaves the stopping time open.",
                 "Should I stop now or finish this part?")
@@ -159,6 +205,14 @@ def _clarify(source, context):
             return explanation, question.format(quote=quote)
     if timing:
         term = timing.group()
+        request = _DIRECT_REQUEST.match(spoken)
+        previous = " ".join(context.split()).rstrip(".!?")
+        # Resolve only a single direct object from a simple preceding turn.
+        if request and re.match(r" it\b", spoken[request.end():]) and not re.search(r"\b(?:and|or)\b|[.,;!?]", previous, re.I):
+            if antecedent := _PREVIOUS_OBJECT.match(previous):
+                name = antecedent[1]
+                action = request.group().rsplit(maxsplit=1)[-1]
+                return f"“It” may refer to the {name}.", f"When would you like me to {action} the {name}?"
         if term == "whenever":
             return f"“{term}” can leave the time open.", f"Would any time work when you say “{term}”?"
         if term.startswith("when you get "):
@@ -168,7 +222,7 @@ def _clarify(source, context):
     if indirect:
         observation, request, question = indirect
         return f"The speaker could be {observation} or {request}.", question
-    if phrase in _AMBIGUOUS_SHORT_REPLIES:
+    if is_ambiguous_short_reply(text):
         if _OFFER.match(_normalize(context)) and context.strip().endswith("?"):
             return ("This short reply leaves the answer to the offer open.",
                     "Would you like to go ahead, wait, or skip it?")

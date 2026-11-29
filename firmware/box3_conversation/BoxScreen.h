@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include "BoxDisplay.h"
 #include "BoxReading.h"
 
@@ -42,6 +44,23 @@ Button buttons[12];
 uint8_t buttonCount = 0;
 constexpr uint8_t reviewColumns = 24;
 
+struct ScreenTextLine {
+  int16_t y;
+  String text;
+};
+
+struct ScreenControl {
+  const char* label;
+  bool enabled;
+};
+
+std::vector<ScreenTextLine> screenLines;
+std::vector<ScreenControl> screenControls;
+
+void rememberScreenText(const String& text, int16_t y) {
+  if (text.length()) screenLines.push_back({y, text});
+}
+
 // Built-in GFX type is ASCII. Common smart punctuation has a readable equivalent.
 // Unsupported glyphs are marked and block sharing from the on-device preview.
 String screenText(const String& text, bool* lossy = nullptr) {
@@ -78,7 +97,8 @@ String screenText(const String& text, bool* lossy = nullptr) {
 }
 
 void textAt(const String& value, int16_t x, int16_t y, uint8_t size = 1, uint16_t color = forest,
-            bool condensed = false) {
+            bool condensed = false, bool remember = true) {
+  if (remember) rememberScreenText(value, y);
   if (condensed) canvas->setTextSize(1, size);
   else canvas->setTextSize(size);
   canvas->setTextColor(color);
@@ -98,19 +118,20 @@ void drawButtonLabel(const char* title, int16_t x, int16_t y, int16_t w, int16_t
   const int columns = (w - 8) / 12;
   const auto line = nextTextLine(title, length, 0, columns);
   if (length <= columns) {
-    textAt(title, x + (w - length * 12) / 2, y + (h - 16) / 2, 2, color);
+    textAt(title, x + (w - length * 12) / 2, y + (h - 16) / 2, 2, color, false, false);
   } else if (h >= 40 && line.next > line.end && int(length - line.next) <= columns) {
     const String first = String(title).substring(0, line.end);
     const String second = title + line.next;
-    textAt(first, x + (w - int(first.length()) * 12) / 2, y + (h - 34) / 2, 2, color);
-    textAt(second, x + (w - int(second.length()) * 12) / 2, y + (h - 34) / 2 + 18, 2, color);
+    textAt(first, x + (w - int(first.length()) * 12) / 2, y + (h - 34) / 2, 2, color, false, false);
+    textAt(second, x + (w - int(second.length()) * 12) / 2, y + (h - 34) / 2 + 18, 2, color, false, false);
   } else {
-    textAt(title, x + (w - length * 6) / 2, y + (h - 16) / 2, 2, color, true);
+    textAt(title, x + (w - length * 6) / 2, y + (h - 16) / 2, 2, color, true, false);
   }
 }
 
 void drawButton(const char* title, int16_t x, int16_t y, int16_t w, int16_t h,
                 Action action, bool primary = false) {
+  screenControls.push_back({title, action != Action::None});
   const uint16_t fill = action == Action::None ? faded : (primary ? forest : olive);
   const uint16_t color = action == Action::None ? muted : (primary ? white : forest);
   canvas->fillRoundRect(x, y, w, h, 7, fill);
@@ -118,8 +139,11 @@ void drawButton(const char* title, int16_t x, int16_t y, int16_t w, int16_t h,
   addButton(x, y, w, h, action);
 }
 
-void drawWordButton(const char* title, int16_t x, int16_t y, int16_t w, int16_t h, Action action) {
+void drawWordButton(const char* title, int16_t x, int16_t y, int16_t w, int16_t h, Action action,
+                    bool suggested = false) {
+  screenControls.push_back({title, action != Action::None});
   canvas->fillRoundRect(x, y, w, h, 7, quickButton);
+  if (suggested) canvas->drawRoundRect(x, y, w, h, 7, quickHalo);
   drawButtonLabel(title, x, y, w, h, quickLight);
   addButton(x, y, w, h, action);
 }
@@ -134,10 +158,12 @@ Action actionAt(uint16_t x, uint16_t y) {
 
 size_t drawWrapped(const String& text, size_t offset, size_t rows, bool render,
                    int y = 80, uint8_t columns = reviewColumns, int x = 12, int lineHeight = 20) {
+  const size_t start = offset;
   for (size_t row = 0; row < rows && offset < text.length(); ++row) {
     const auto line = nextTextLine(text.c_str(), text.length(), offset, columns);
-    if (render) textAt(text.substring(offset, line.end), x, y + row * lineHeight, 2);
+    if (render) textAt(text.substring(offset, line.end), x, y + row * lineHeight, 2, forest, false, false);
     offset = line.next;
   }
+  if (render) rememberScreenText(text.substring(start, offset), y);
   return offset;
 }

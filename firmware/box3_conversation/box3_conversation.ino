@@ -1,6 +1,8 @@
 #include <ArduinoJson.h>
 #include <DHT.h>
+#include <Preferences.h>
 #include <mbedtls/base64.h>
+#include <algorithm>
 #include <vector>
 
 #include "BoxHardware.h"
@@ -10,6 +12,8 @@ constexpr size_t maxMicSamples = 8 * sampleRate;
 constexpr size_t maxSpeakerSamples = 10 * sampleRate;
 constexpr size_t framesPerTransfer = 192;
 constexpr size_t serialLineLimit = 6144;
+constexpr size_t screenPixelCount = size_t(screenWidth) * screenHeight;
+constexpr size_t screenChunkBytes = 480;
 constexpr uint32_t hostTimeoutMs = 8000;
 constexpr uint32_t captureReplyTimeoutMs = 12000;
 constexpr uint32_t phraseReplyTimeoutMs = 6000;
@@ -18,6 +22,14 @@ constexpr uint8_t temperaturePin = 12;
 constexpr uint8_t externalSoundPin = 10;
 constexpr uint8_t externalThresholdPin = 11;
 DHT roomClimate(temperaturePin, DHT11);
+uint16_t* screenCopy = nullptr;
+size_t screenPosition = screenPixelCount;
+uint32_t screenSendingRevision = 0;
+uint32_t screenContentRevision = 0;
+uint32_t screenSendingContentRevision = 0;
+uint32_t screenRequestedAfter = 0;
+uint32_t screenView = 0;
+bool screenRequested = false;
 
 struct QuickPhrase {
   const char* label;
@@ -43,7 +55,9 @@ constexpr uint8_t wordCount = sizeof(quickPhrases) / sizeof(quickPhrases[0]);
 constexpr uint8_t suggestedCount = 4;
 uint8_t suggestedWords[suggestedCount] = {0, 1, 2, 3};
 uint8_t openWords[suggestedCount] = {0, 1, 2, 3};
-bool fixedWords = false;
+uint8_t openingSuggestion = 0;
+Preferences wordPreferences;
+bool fixedWords = true;
 bool allWordsNext = false;
 const QuickPhrase* spokenWord = nullptr;
 bool attentionHighlight = false;
@@ -57,7 +71,6 @@ String transcript;
 String explanation;
 String listenFeedback;
 String listenTone;
-String feedbackSource;
 String checkinId;
 String feedbackId;
 String pulseStatus;
@@ -174,7 +187,79 @@ void sendReady() {
   message["environment"] = true;
   message["pulse"] = true;
   message["quick_words"] = true;
+  message["screen_mirror"] = canvas != nullptr;
+  message["screen_text"] = canvas != nullptr;
   sendJson(message);
+}
+
+void sendScreenChunk() {
+  if (!hostReady || !careMode || !canvas || dirty || sending || receiving || Serial.availableForWrite() < 800) return;
+  // Scrolling can keep drawing while USB sends a copy. A new screen cancels that copy.
+  if (screenPosition < screenPixelCount && screenSendingContentRevision != screenContentRevision) {
+    screenPosition = screenPixelCount;
+    screenRequested = true;
+  }
+  if (screenPosition == screenPixelCount) {
+    if (!screenRequested) return;
+    screenRequested = false;
+    JsonDocument status;
+    status["event"] = "screen";
+    status["view"] = screenView;
+    status["revision"] = screenRevision;
+    if (screenRequestedAfter == screenRevision) {
+      status["current"] = true;
+      sendJson(status);
+      return;
+    }
+    if (!screenCopy) screenCopy = static_cast<uint16_t*>(ps_malloc(screenPixelCount * sizeof(uint16_t)));
+    if (!screenCopy) return;
+    status["content"] = screenContentRevision;
+    std::stable_sort(screenLines.begin(), screenLines.end(), [](const ScreenTextLine& left, const ScreenTextLine& right) {
+      return left.y < right.y;
+    });
+    const auto words = status["words"].to<JsonArray>();
+    for (const auto& line : screenLines) words.add(line.text.c_str());
+    const auto controls = status["controls"].to<JsonArray>();
+    for (const auto& control : screenControls) {
+      const auto item = controls.add<JsonArray>();
+      item.add(control.label);
+      item.add(control.enabled);
+    }
+    if (!sendJson(status)) return;
+    memcpy(screenCopy, canvas->getBuffer(), screenPixelCount * sizeof(uint16_t));
+    screenSendingRevision = screenRevision;
+    screenSendingContentRevision = screenContentRevision;
+    screenPosition = 0;
+  }
+  unsigned char runs[screenChunkBytes];
+  size_t bytes = 0;
+  size_t cursor = screenPosition;
+  const size_t stop = min(screenPixelCount, cursor + size_t(8192));
+  while (cursor < stop && bytes < sizeof(runs)) {
+    const uint16_t color = screenCopy[cursor++];
+    uint8_t count = 1;
+    while (cursor < stop && count < 255 && screenCopy[cursor] == color) {
+      ++cursor;
+      ++count;
+    }
+    runs[bytes++] = count;
+    runs[bytes++] = uint8_t(color);
+    runs[bytes++] = uint8_t(color >> 8);
+  }
+  unsigned char encoded[4 * ((screenChunkBytes + 2) / 3) + 1];
+  size_t encodedLength = 0;
+  if (mbedtls_base64_encode(encoded, sizeof(encoded), &encodedLength, runs, bytes) != 0) {
+    screenPosition = screenPixelCount;
+    return;
+  }
+  JsonDocument message;
+  message["event"] = "screen";
+  message["view"] = screenView;
+  message["revision"] = screenSendingRevision;
+  message["offset"] = screenPosition;
+  message["runs"] = reinterpret_cast<const char*>(encoded);
+  screenPosition = sendJson(message) ? cursor : screenPixelCount;
+  if (screenPosition == screenPixelCount) screenRequested = false;
 }
 
 void audioDiagnostic(const char* stage) {
@@ -222,7 +307,6 @@ void clearReview() {
   explanation = "";
   listenFeedback = "";
   listenTone = "";
-  feedbackSource = "";
   recorded = false;
   listenReview = false;
   shownCaptureId = 0;
@@ -248,6 +332,11 @@ void disconnect() {
   hostReady = false;
   careMode = false;
   roomMonitoring = false;
+  screenRequested = false;
+  screenPosition = screenPixelCount;
+  screenView = 0;
+  free(screenCopy);
+  screenCopy = nullptr;
   checkinId = "";
   feedbackId = "";
   pulseSource = "";
@@ -288,10 +377,12 @@ int readingBottom() {
 void appendReading(const char* heading, const String& value, bool shortQuestion = false) {
   if (!value.length()) return;
   if (heading) {
+    rememberScreenText(heading, readingTop());
     readingLines.push_back({heading, 18, true});
     readingHeight += 18;
   }
   const auto text = screenText(value, &readingLossy);
+  rememberScreenText(text, readingTop());
   const bool condensed = shortQuestion && countTextLines(text.c_str(), text.length(), reviewColumns) > 5;
   const uint8_t columns = condensed ? 2 * reviewColumns : reviewColumns;
   const uint8_t lineHeight = shortQuestion ? 19 : 22;
@@ -316,7 +407,7 @@ void drawReadingContent() {
     if (y >= bottom) break;
     const bool bottomHeading = line.heading && y + line.height + 16 > bottom;
     if (y >= top && y + (line.heading ? 8 : 16) <= bottom && !bottomHeading) {
-      textAt(line.text, 12, y, line.heading ? 1 : 2, line.heading ? muted : forest, line.condensed);
+      textAt(line.text, 12, y, line.heading ? 1 : 2, line.heading ? muted : forest, line.condensed, false);
     }
     y += line.height;
   }
@@ -333,26 +424,27 @@ void drawReading() {
   const bool source = view == View::Source;
   const bool note = view == View::Explanation;
   const bool listening = view == View::ListenReview;
-  const String tone = listenTone.length() ? screenText(listenTone) : String("Possibly neutral");
-  if (readingLines.empty()) {
-    readingHeight = 4;
-    readingLossy = false;
-    if (listening) {
-      appendReading("You could ask", draft, true);
-      appendReading("What I heard", transcript);
-      appendReading("What it might mean", listenFeedback);
-      appendReading("How it sounded", explanation);
-    } else {
-      const String& body = reviewing ? draft : source ? transcript : note ? explanation : incoming;
-      appendReading(nullptr, source && !body.length() ? hostStatus : body);
-    }
+  const String tone = !transcript.length() ? String("") :
+                      listenTone.length() ? screenText(listenTone) : String("Matter-of-fact");
+  readingLines.clear();
+  readingHeight = 4;
+  readingLossy = false;
+  if (listening && !transcript.length()) {
+    appendReading(nullptr, listenFeedback.length() ? listenFeedback : hostStatus);
+  } else if (listening) {
+    appendReading("You could ask", draft, true);
+    appendReading("What I heard", transcript);
+    appendReading("What it might mean", listenFeedback);
+    appendReading("How it sounded", explanation);
+  } else {
+    const String& body = reviewing ? draft : source ? transcript : note ? explanation : incoming;
+    appendReading(nullptr, source && !body.length() ? hostStatus : body);
   }
   drawReadingContent();
   canvas->fillRect(0, 0, screenWidth, readingTop(), cream);
   canvas->fillRect(0, readingBottom(), screenWidth, screenHeight - readingBottom(), cream);
   if (listening) {
     textAt("Listen", 12, 12, 2);
-    textAt(feedbackSource == "ai" ? "AI suggestion" : "Local suggestion", 205, 17, 1, muted);
     textAt(tone, 12, 32, 2, forest, tone.length() > reviewColumns);
     const String hint = expectAudio ? "Preparing audio..." : localStatus.length() ? localStatus :
                         readingLossy ? "Some characters can't show here." :
@@ -407,10 +499,12 @@ void drawCareHome(const String& status) {
   const bool busy = !hostReady || sending || waitingForCapture || expectAudio;
   const Action listenAction = micAvailable() && !busy ? Action::RecordThem : Action::None;
   canvas->fillRoundRect(12, 49, 296, 62, 10, listenAction == Action::None ? faded : listenButton);
-  textAt("Listen", 24, 68, 3, listenAction == Action::None ? muted : white);
+  textAt("Listen", 24, 68, 3, listenAction == Action::None ? muted : white, false, false);
+  screenControls.push_back({"Listen", listenAction != Action::None});
   addButton(12, 49, 296, 62, listenAction);
   canvas->fillRoundRect(12, 118, 296, 62, 10, busy ? faded : quickBackground);
-  textAt("Quick words", 24, 137, 3, busy ? muted : quickLight);
+  textAt("Quick words", 24, 137, 3, busy ? muted : quickLight, false, false);
+  screenControls.push_back({"Quick words", !busy});
   addButton(12, 118, 296, 62, busy ? Action::None : Action::QuickWords);
 
   const String homeStatus = screenText(hostReady ? status : "Connect the turtle on the Mac.");
@@ -437,6 +531,7 @@ void drawCareHome(const String& status) {
 
 void openQuickWords(bool prompt = false) {
   for (uint8_t i = 0; i < suggestedCount; ++i) openWords[i] = fixedWords ? i : suggestedWords[i];
+  openingSuggestion = suggestedWords[0];
   if (prompt) {
     shownCheckin = checkinId;
     attentionHighlight = true;
@@ -458,9 +553,10 @@ void drawQuickWords() {
   const uint8_t first = all && allWordsNext ? 6 : 0;
   const uint8_t count = all ? min(uint8_t(6), uint8_t(wordCount - first)) : suggestedCount;
   for (uint8_t i = 0; i < count; ++i) {
-    const auto& phrase = quickPhrases[all ? first + i : openWords[i]];
+    const uint8_t index = all ? first + i : openWords[i];
+    const auto& phrase = quickPhrases[index];
     drawWordButton(phrase.label, 12 + (i % 2) * 152, (all ? 45 : 55) + (i / 2) * (all ? 47 : 56),
-                   144, all ? 43 : 50, phrase.action);
+                   144, all ? 43 : 50, phrase.action, invited && fixedWords && index == openingSuggestion);
   }
   drawWordButton(invited ? "Not now" : "Back", 12, 190, 144, 44,
                  invited ? Action::DismissCheckIn : all ? Action::QuickWords : Action::Home);
@@ -474,6 +570,8 @@ void drawQuickWords() {
 
 void drawScreen() {
   if (!canvas) return;
+  screenLines.clear();
+  screenControls.clear();
   buttonCount = 0;
   canvas->fillScreen(cream);
   const String status = localStatus.length() ? localStatus : hostStatus;
@@ -591,6 +689,7 @@ void drawScreen() {
   }
 
   flushDisplayRows(0, screenHeight);
+  if (++screenContentRevision == 0) ++screenContentRevision;
   readingDirty = false;
   dirty = false;
 }
@@ -879,6 +978,7 @@ void activate(Action action) {
       break;
     case Action::FixedWords:
       fixedWords = !fixedWords;
+      wordPreferences.putBool("fixed", fixedWords);
       openQuickWords();
       break;
     case Action::SayAgain:
@@ -959,6 +1059,15 @@ void onLine() {
     if (hostReady) lastHostMs = millis();
     return;
   }
+  if (!strcmp(state, "screen_request") && hostReady && careMode) {
+    const uint32_t requestedView = message["view"] | uint32_t(0);
+    if (!requestedView) return;
+    if (requestedView != screenView) screenPosition = screenPixelCount;
+    screenView = requestedView;
+    screenRequestedAfter = message["after"] | uint32_t(0);
+    screenRequested = true;
+    return;
+  }
   if (!strcmp(state, "monitor_room") && hostReady && careMode) {
     const bool enabled = message["enabled"] | false;
     if (enabled != roomMonitoring) dirty = true;
@@ -1012,7 +1121,6 @@ void onLine() {
     const String nextExplanation = staleDraft ? explanation : String(message["explanation"] | "");
     const String nextListenFeedback = staleDraft ? listenFeedback : String(message["listen_feedback"] | "");
     const String nextListenTone = staleDraft ? listenTone : String(message["listen_tone"] | "");
-    const String nextFeedbackSource = staleDraft ? feedbackSource : String(message["feedback_source"] | "");
     const bool nextRecorded = staleDraft ? recorded : message["recorded"] | false;
     const bool nextListen = staleDraft ? listenReview : message["listen_review"] | false;
     const String nextStatus = staleReply || staleDraft ? hostStatus : String(message["status"] | "");
@@ -1039,8 +1147,7 @@ void onLine() {
     captureRevision = nextCaptureRevision;
     const bool reviewChanged = nextId != draftId || nextDraft != draft || nextTranscript != transcript ||
                                nextExplanation != explanation || nextListenFeedback != listenFeedback ||
-                               nextListenTone != listenTone || nextFeedbackSource != feedbackSource ||
-                               nextRecorded != recorded || nextListen != listenReview;
+                               nextListenTone != listenTone || nextRecorded != recorded || nextListen != listenReview;
     if (reviewChanged &&
         (view == View::Draft || view == View::Confirm || view == View::ConfirmPlayback)) {
       startAction = Action::None;
@@ -1062,7 +1169,6 @@ void onLine() {
     explanation = nextExplanation;
     listenFeedback = nextListenFeedback;
     listenTone = nextListenTone;
-    feedbackSource = nextFeedbackSource;
     recorded = nextRecorded;
     listenReview = nextListen;
     hostStatus = nextStatus;
@@ -1124,6 +1230,7 @@ void updateTouch() {
 }
 
 void setup() {
+  if (wordPreferences.begin("empath_words")) fixedWords = wordPreferences.getBool("fixed", true);
   Serial.setRxBufferSize(8192);
   Serial.setTxBufferSize(4096);
   Serial.setTxTimeoutMs(10);
@@ -1392,5 +1499,6 @@ void loop() {
   reportMotion();
   reportRoomLevel();
   reportEnvironment();
+  sendScreenChunk();
   delay(3);
 }

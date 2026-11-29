@@ -23,9 +23,10 @@
 
 ## Confirmed on the demo Mac
 
-- [x] The physical BOX-3 completed one-tap Quick Words playback and a fresh, readable Listen review.
-- [x] Live G9 produced a usable estimate with steady fingertip contact and cleared BPM after contact was lifted.
-- [x] Moving the BOX-3 cable to another Mac port recovered the same session and fresh live G9 samples. [Bench evidence](EVIDENCE.md#physical-box-3-regression-check)
+- [x] The updated physical BOX-3 played the Listen question and the one-tap Quick Words phrase. **Cancel** returned Listen to Home. The caregiver view waited for Share, showed the confirmed request, received **That helped** after the turtle spoke the reply, and cleared on **End sharing**.
+- [x] Live G9 produced a usable estimate with steady fingertip contact and cleared BPM after contact was lifted, while the turtle continued streaming samples.
+- [x] Moving the BOX-3 cable to another Mac port recovered the same session, mirror, and live G9 stream in about four seconds from the observed disconnect. [Bench evidence](EVIDENCE.md#physical-box-3-regression-check)
+- [x] The communication-only service on port 8767 completed the browser exchange. The local ten-slide PDF, paper choice board, and silent backup video rendered or decoded on the demo Mac.
 
 ## At the venue
 
