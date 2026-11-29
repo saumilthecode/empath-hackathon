@@ -2,7 +2,7 @@
 
 One turtle helps autistic people ask what someone means and say what would help.
 
-**Prelims** · Five minutes including the live demo, followed by two minutes for questions. **Finals** · Ten minutes including the demo, followed by five minutes for questions. The stage deck has ten slides.
+**Prelims** · Five minutes including the live demo, followed by two minutes for questions. **Finals** · Five minutes including the demo, followed by two minutes for questions. The stage deck has ten slides.
 
 Open the [offline projection PDF](empath-pitch-offline.pdf) full-screen. Edit the current deck in [Canva](https://www.canva.com/design/DAHcP7-6Eh0/QobrozbIk01wpfgwBtuPrg/edit).
 
@@ -24,16 +24,16 @@ Use two consenting adult teammates to play the student and teacher. Introduce th
 | 1:50–3:15 | 6 · Quick Words and caregiver view | Teacher shares **Noisy classroom**. Show the caregiver window waiting. Tap **Quick Words → Too loud** on the BOX‑3. Open **All Words** if needed. After the phrase plays, choose **Share to Mac → Share**. The teacher offers a quieter place. The student chooses **Hear reply**, then **That helped**. End sharing. |
 | 3:15–3:55 | 7 · Same pulse, different response | “Both scenes replay a rise from 70 to 100 BPM. This is synthetic data. In the classroom example, the tree offers a private check-in. During active play, it leaves the board alone. The student can always ask for help.” |
 | 3:55–4:12 | 8 · What changes | Point out one difference from a caption or a sensor alert. The student gets a question they can ask or a check-in they control. |
-| 4:12–4:45 | 9 · Where it can run | “Today we have one BOX‑3 turtle and a Mac, with a browser fallback that works without the turtle. Our median was 397 ms from Share to the caregiver screen across 20 scripted exchanges. Phones, watches, other toys and AAC devices are future ports. Next we’ll check fit and how useful the exchange is.” |
+| 4:12–4:45 | 9 · Where it can run | “Today we have one BOX‑3 turtle and a Mac, with a browser fallback that works without the turtle. The teacher sees only what the student chose to share. Phones, watches, other toys and AAC devices are future ports. Next we’ll check fit and how useful the exchange is.” |
 | 4:45–5:00 | 10 · Back to the classroom | Repeat the student’s question about a quieter place and thank the judges. Open the two-minute Q&A. |
 
 **Time cuts.** If Listen is still processing at 1:30, cancel and use slide 4. Begin the caregiver exchange by 1:50. If the physical handoff stalls for ten seconds, use **Check in → Choose a message** in the browser. If projection or the app fails, narrate the [25-second recorded rehearsal](empath-demo-backup.mp4) or use slide 6. Reach the synthetic comparison on slide 7 by 3:15.
 
-Slide 3 labels the plush as a design reference. Slides 4 and 6 show firmware and browser captures. Slide 7 uses the same replay at 100 BPM under two simulated sound and movement presets. The median on slide 9 measures browser propagation from Share to display. [Bench and timing evidence](EVIDENCE.md)
+Slide 3 labels the plush as a design reference. Slides 4 and 6 show firmware and browser captures. Slide 7 uses the same replay at 100 BPM under two simulated sound and movement presets. The small timing figure on slide 9 measures browser propagation after Share on one Mac. [Bench and timing evidence](EVIDENCE.md)
 
-### Ten-minute final
+### Final round
 
-Use the same ten slides. Spend 0:00–1:00 on slides 1–3, 1:00–3:00 on Listen and the speech comparison, 3:00–5:00 on the caregiver exchange, and 5:00–7:00 on the labeled pulse comparison. At 7:00–8:30 show the sensor-free board and explain how it runs on one Mac. Use 8:30–9:50 for the pilot and its outcome criteria. Close on slide 10 by 10:00 and take the five-minute Q&A.
+Use the same five-minute script and leave two minutes for Q&A. The organizer's opening slides list a seven-minute maximum for the booth and five minutes plus two for finals.
 
 ### Turtle speech and sensor comparison
 
@@ -66,10 +66,10 @@ The local comparison kept each Whisper transcript fixed across nine scripted cas
 
 **Where does the adaptive word board learn its suggestions?**
 
-A decision tree was fitted to 8,000 generated examples of a proposed prompt policy. It combines room sound level, device movement, activity and optional quality-gated optical pulse to offer a private check-in and rank four phrases. **All words** and a fixed-order setting remain available. Its training data and stage replay are synthetic. How often its prompts are useful to people is an open pilot question. [Training script](../scripts/train-turtle-checkin.py)
+The team wrote a prompt policy and fitted a decision tree to approximate it on generated examples. It combines room sound level, device movement, activity and optional quality-gated optical pulse to offer a private check-in and rank four phrases. **All words** and a fixed-order setting remain available. Its training data and stage replay are synthetic. How often its prompts are useful to people is an open pilot question. [Training script](../scripts/train-turtle-checkin.py)
 
 **What exactly does the pulse signal tell you?**  
-The prototype checks whether a usable pulse estimate stays above the wearer’s resting baseline. Activity and contact quality matter. When the child enables pulse on their communication board, the observation can offer a private check-in. The child decides what to share about their experience. [Synthetic two-context example](empath-same-pulse.png)
+The quiet replay shows when a usable pulse rise changes the policy from waiting to a general check-in. The classroom and play presets show how other inputs change the recommendation at a fixed pulse. Activity and contact quality matter. When the child enables pulse on their communication board, the observation can offer a private check-in. The child decides what to share about their experience. [Pulse comparison and bench evidence](EVIDENCE.md#what-pulse-changes-in-the-rehearsal-policy)
 
 **What if a child does not want to wear it, or cannot read the labels?**  
 The manual path and choice board work independently of the sensor. Large symbols and short labels offer multiple ways to navigate the board. Keep the child’s established communication methods available. Validate symbol comprehension and access preferences with intended users during later evaluation.
@@ -88,4 +88,4 @@ The turtle’s ESP32‑S3‑BOX‑3 supplies the touchscreen, microphone and spe
 The Mac hosts processing and the communication session. The BOX‑3 is the current hardware interface, and the sensor-free browser path already runs the same phrase selection, confirmation and caregiver exchange. Smartphones, smartwatches, other assistive toys and dedicated AAC devices are future ports. Each needs input and output adapted to its form.
 
 **How does this fit the challenge?**  
-The Human Intelligence prompt asks for technology that improves everyday life and bridges communication gaps. This demo focuses on a common home or school interaction with a concrete test of whether the need was understood and acted on. The rubric headings and point values were supplied in the project conversation. The organizer’s current submission and pre-existing-work rules still need confirmation. [Source conversation](https://chatgpt.com/c/6b0971ec-6c20-83ec-9bda-cdac2b9c91c3)
+The Human Intelligence prompt asks for technology that improves everyday life and bridges communication gaps. This demo focuses on a common home or school interaction with a concrete test of whether the need was understood and acted on. Use the questions underneath each rubric heading when discussing problem definition, differentiation and technical execution.

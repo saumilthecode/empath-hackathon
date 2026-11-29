@@ -1,5 +1,8 @@
 import unittest
 
+import numpy as np
+
+from cues import SAMPLE_RATE, analyze_cues
 from conversation import TEXT_LIMIT, assist
 
 
@@ -9,6 +12,15 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(result["source"], "Let’s wrap up soon.")
         self.assertIn("means finish", result["explanation"])
         self.assertEqual(result["draft"], "Should I stop now or finish this part?")
+
+    def test_browser_listen_reuses_specific_wording_clarification(self):
+        for phrase in ("Let’s wrap up soon.", "Could you send the form later?"):
+            with self.subTest(phrase=phrase):
+                wording = assist("clarify", phrase)
+                cue = analyze_cues(phrase, np.zeros(SAMPLE_RATE), [])
+                self.assertEqual(cue["clarification"], wording["draft"])
+                self.assertEqual(cue["text_only"]["clarification"], wording["draft"])
+                self.assertEqual(cue["explanation"], wording["explanation"])
 
     def test_clarify_covers_different_sources_of_uncertainty(self):
         cases = [

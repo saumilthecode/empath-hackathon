@@ -2,7 +2,7 @@
 
 EMpath is a local conversation aid for autistic people who want support expressing what they mean or checking what someone else said. Two people share one conversation and each controls their private drafts. Stage the example with two adults and scripted words.
 
-[90-second speaker cues](TWO-WAY-DEMO-CUES.md) · [Pitch PDF](../output/pdf/EMpath-two-way-pitch.pdf) · [Project poster](../output/pdf/EMpath-two-way-poster.pdf)
+[Current classroom demo](DEMO.md) · [Pitch script](PITCH.md)
 
 ## Set up and assign roles
 

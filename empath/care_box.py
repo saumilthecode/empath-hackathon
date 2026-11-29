@@ -115,6 +115,8 @@ class CareBoxSession:
         self.contexts = options.get("contexts", {})
         self.needs_by_phrase = {text: key for key, text in quick_phrases.items()}
         self.needs_by_phrase.update({text: key for key, text in QUICK_SPEECH.items() if key in quick_phrases})
+        if "too_loud" in quick_phrases:
+            self.needs_by_phrase.update({QUICK_SPEECH[key]: "too_loud" for key in ("quiet_place", "headphones")})
         self.pulse = pulse
         self.clear_invitation = clear_invitation
 

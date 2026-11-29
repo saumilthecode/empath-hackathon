@@ -198,9 +198,10 @@ def verify_care(browser, url, args, evidence):
         sensor.get_by_role("button", name="Request a pause").click()
         expect(sensor.locator("#pulse-notice")).to_contain_text("Pause whenever you're ready.")
         with sensor.expect_popup() as opened_draft:
-            sensor.get_by_role("link", name="Open private draft").click()
+            sensor.get_by_role("link", name="Open Quick Words").click()
         draft = opened_draft.value
-        expect(draft.locator("#private-checkin")).to_contain_text("What would help right now?")
+        expect(draft).to_have_url(url + "/communicate")
+        expect(draft.get_by_role("heading", name="What do you need?")).to_be_visible()
         draft.close()
         sensor.get_by_role("button", name="Dismiss", exact=True).click()
         expect(sensor.locator("#pulse-notice")).to_be_hidden()
@@ -217,7 +218,6 @@ def verify_care(browser, url, args, evidence):
     expect(caregiver.locator("#waiting")).to_be_visible()
     expect(caregiver).to_have_url(url + "/caregiver")
     expect(caregiver.locator("#observation")).to_be_hidden()
-    token = address.split("#")[1]
 
     def viewer_state(*, context="noisy", observation="covered_ears", need=None, preference=None, pulse=None):
         public = public_view(address)
@@ -232,12 +232,10 @@ def verify_care(browser, url, args, evidence):
         assert public == {"active": True, "message": shared, "response": None, "context": context,
                           "caregiver_observation": observation, "feedback": None}, public
 
-    legacy_view = helper.request.get(url + "/api/express/partner?token=" + token)
+    legacy_view = helper.request.get(url + "/api/express/partner?token=retired-route-probe")
+    assert legacy_view.status == 404
     if args.communication_only:
-        assert legacy_view.status == 503
         assert wearer.request.post(url + "/api/care/pulse", data={"enabled": True}).status == 503
-    else:
-        assert legacy_view.json()["active"] is False
     viewer_state(context="unknown", observation="")
 
     caregiver.get_by_label("What is happening now?").select_option("noisy")

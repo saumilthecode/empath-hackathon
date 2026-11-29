@@ -30,6 +30,16 @@ class CareBoxTest(unittest.TestCase):
     def event(self, name, **data):
         self.box.event(self.bridge, self.owner, {"event": name, **data})
 
+    def test_quieter_word_choices_share_exact_words_and_match_support(self):
+        for key in ("quiet_place", "headphones"):
+            with self.subTest(key=key), patch("box3.synthesize_quick_pcm", return_value=b"sample"):
+                self.sessions.update(self.owner, "clear", care=True)
+                self.event("quick_speak", key=key)
+                self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
+                self.event("share", draft_id=self.box.draft["id"])
+                message = self.sessions.view(self.viewer, care=True)["message"]
+                self.assertEqual((message["text"], message["need"]), (QUICK_SPEECH[key], "too_loud"))
+
     def test_quick_words_need_review_and_receive_a_caregiver_reply(self):
         self.event("phrase", key="too_loud")
         draft = self.box.draft

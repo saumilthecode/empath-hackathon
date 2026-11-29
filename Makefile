@@ -1,8 +1,4 @@
-S3_FQBN := esp32:esp32:esp32s3
-FQBN ?= $(S3_FQBN)
-TARGET := $(word 3,$(subst :, ,$(FQBN)))
-BUILD := .build/$(TARGET)
-EMBAND_FQBN ?= $(S3_FQBN)
+EMBAND_FQBN ?= esp32:esp32:esp32s3
 EMBAND_BUILD ?= .build/emband
 EMBAND_BLE_BUILD ?= .build/emband-ble
 BOX3_FQBN := esp32:esp32:esp32s3box:USBMode=hwcdc
@@ -15,25 +11,10 @@ COMPANION_PORT ?= 8791
 
 EMPATH_PYTHON ?= $(shell command -v python3)
 
-.PHONY: check build qemu lint wokwi spice empath empath-communication empath-rehearsal empath-verify empath-verify-care empath-record-care emband emband-ble empath-conversation box3-conversation joystick-navigation joystick-check
+.PHONY: check empath empath-communication empath-rehearsal empath-verify empath-verify-care empath-record-care emband emband-ble empath-conversation box3-conversation joystick-navigation joystick-check
 
-check: qemu lint spice
-
-build:
-	arduino-cli compile --fqbn '$(FQBN)' --build-path '$(abspath $(BUILD))' firmware/bringup
-
-qemu: build
-	python3 scripts/qemu-smoke.py '$(TARGET)' '$(BUILD)/bringup.ino.merged.bin'
-
-lint:
-	wokwi-cli lint --offline --warnings-as-errors .
-
-wokwi: lint
-	$(MAKE) build FQBN=$(S3_FQBN)
-	wokwi-cli . --scenario wokwi-smoke.yaml --timeout 10000
-
-spice:
-	ngspice -b circuits/rc-lowpass.cir
+check:
+	PYTHONDONTWRITEBYTECODE=1 '$(EMPATH_PYTHON)' -m unittest discover -s empath -p 'test_*.py'
 
 empath:
 	PYTHONDONTWRITEBYTECODE=1 python3 empath/server.py

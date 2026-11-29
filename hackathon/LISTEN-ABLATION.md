@@ -2,6 +2,8 @@
 
 We tested nine scripted cases using four combinations of evidence. All four conditions for a case used its exact Whisper transcript. Each acoustic condition used measurements from the same recording, and each context condition used the same transcribed prior turn. The cases, intended meanings and scoring rubric were written before running the comparison. [Cases and rubric](../empath/listen-ablation-cases.json) · [Runner](../empath/evaluate_listen.py)
 
+The first comparison records stage commit `0739f5e`. The pitch and context-first follow-up records `7468c66`. Later wording fixes preserve intentionally empty local questions, so a replay on newer code can differ.
+
 ## Local suggestions
 
 One reviewer scored meaning and clarification separately, each from 0 to 2 per case. A full clarification score means a specific, neutral question when one is warranted or no extra question on a clear exchange. A flagged case can have more than one issue.

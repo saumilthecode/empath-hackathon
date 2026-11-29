@@ -2,6 +2,22 @@
 
 The [Listen evidence comparison](LISTEN-ABLATION.md) uses fixed transcripts across four conditions to measure what adding context and acoustics changes. The [SUTD handoff](SUTD-HANDOFF.md#physical-acceptance-at-sutd) has the pending live motion protocol.
 
+## What pulse changes in the rehearsal policy
+
+The production policy was run twice on each fixed preset with the pulse-rise flag off and on. All three inputs used scripted values.
+
+| Preset | Without a pulse rise | With a pulse rise |
+| --- | --- | --- |
+| Quiet activity | No automatic invitation | General check-in |
+| Noisy classroom | Sound check-in | Sound check-in |
+| Active play | No automatic invitation | No automatic invitation |
+
+The two-context stage comparison holds the pulse rise fixed and changes the sound, movement and activity. The quiet pair isolates the effect of pulse in the policy. These are expected software behaviors from the team's generated policy. The bench evidence below records when physical contact actually yielded a usable reading.
+
+## Physical BOX-3 regression check
+
+On 29 November, the release candidate on the Mac paired with the current BOX-3 firmware. A tester confirmed the speaker played a Quick Words phrase from one tap and the Listen screen showed the full recorded line. Live G9 readings were usable in 23 of 24 status polls with fingertip contact. When contact was lifted, the Mac read no BPM while the BOX-3 stayed paired. The tester moved it to another Mac port and the same session recovered, including fresh live G9 samples. These checks cover the connected prototype. Mounted fit and participant outcomes remain open.
+
 ## Caregiver-first build
 
 The turtle build passed 54 Python tests and the Chrome caregiver flow with labeled synthetic pulse at a 70 BPM baseline. A serial emulator exercised calibrated sound, different movement at a fixed pulse, and microphone mute. It produced a private sound-related prompt for the classroom and no automatic prompt during active play. [Caregiver runbook](DEMO.md)
@@ -12,15 +28,15 @@ With the external modules connected, Chrome displayed a valid HW‑507 temperatu
 
 The new touchscreen dismissal and feedback firmware compiled and flashed. The updated physical unit completed the USB handshake and supplied live sound and motion while paired with a staged message and caregiver reply. The serial and session tests covered dismissal without a share and feedback bound to the current reply. A physical tap-through of the new buttons remains part of the mounted rehearsal. [Firmware protocol](../firmware/box3_conversation/README.md#usb-protocol)
 
-The Listen feedback test fed a rehearsal PCM clip through Whisper and acoustic extraction into a local Chat Completions test endpoint. It verified the actual session history, selected activity, preference, private suggestion, and neutral question. A disparaging response used the local fallback. All 59 Python tests passed. The provider setup was visible in Chrome and the updated BOX‑3 paired successfully. A live provider completion requires a configured API key. [Listen setup](../README.md#listen-feedback-api)
+The Listen feedback test fed a rehearsal PCM clip through Whisper and acoustic extraction into a local Chat Completions test endpoint. It verified the actual session history, selected activity, preference, private suggestion, and neutral question. A disparaging response used the local fallback. All 59 Python tests passed. The provider setup was visible in Chrome and the updated BOX‑3 paired successfully. A live provider completion requires a configured API key. [Listen setup](../README.md#optional-listen-settings)
 
 The rebuilt turtle produced a stable live BPM from the PulseSensor on **BOX‑3 Bread G9** while the same USB connection carried sound, motion and touchscreen events. A physical tester confirmed one-tap speaker playback and swiped through the full Listen transcript and suggested question. Chrome switched to the labeled 70 BPM replay and back to live G9 while the BOX‑3 stayed paired. All 61 Python tests and the replay browser flow passed. [Integrated pulse wiring](../firmware/box3_conversation/README.md)
 
-The latest BOX‑3 flash verified on the physical device. The fresh Mac session paired with it, received a live G9 waveform and switched to labeled replay and back to G9. This connection check did not establish a steady optical pulse. The native emulator verified 16 screen references on both touch controllers, including the first question, full transcript, optional tone, and green check-in. The 80 Python tests covered canceled audio, moved USB paths, and pulse isolation across child sessions. A scripted request to GPT‑6.2 Sol medium produced an accepted 19-word suggestion. Independent GPT‑6.2 Astra Max review scored the wired hackathon demo 12.5/15. Mounted reach, fit and audio, a physical port change, and usability with autistic participants still need to be evaluated. [Review checklist](FIX-LIST.md) · [Participant evaluation](EVALUATION.md)
+The latest BOX‑3 flash verified on the physical device. The fresh Mac session paired with it, received a live G9 waveform and switched to labeled replay and back to G9. This connection check did not establish a steady optical pulse. The native emulator verified 16 screen references on both touch controllers, including the first question, full transcript, optional tone, and green check-in. The 80 Python tests covered canceled audio, moved USB paths, and pulse isolation across child sessions. A scripted request to GPT‑6.2 Sol medium produced an accepted 19-word suggestion. Mounted reach, fit and audio, a physical port change, and usability with autistic participants still need to be evaluated. [Review checklist](FIX-LIST.md) · [Participant evaluation](EVALUATION.md)
 
 The final shared browser design passed at 320, 390 and 1280 CSS pixels, including enlarged text at 320. Chrome and WebKit passed manual, communication-only and labeled 70 to 100 BPM replay exchanges. Quick Words kept its tile positions and focus. The check-in indicator was visible in Chrome forced colors. The same simulated pulse offered a quiet option in the classroom and suppressed the invitation during active play. An isolated G9 fixture displayed a steady reading, blanked it after contact loss and restored it when the signal recovered. [Browser and rehearsal checklist](FIX-LIST.md)
 
-The paired final BOX‑3 sent 360-sample G9 buffers to the Mac in **adjust contact** state. The final unattended check had no usable BPM. A scripted OpenAI request returned an accepted 19-word Listen display with one question in 4.91 seconds. The suite passed 88 Python tests. Both touch-controller fixtures matched 16 screen references, and the Arduino-ESP32 4.0.0 builds compiled. [Physical acceptance procedure](../hardware/plush-turtle/README.md#usb-recovery-and-mounted-pulse-checks)
+The paired final BOX‑3 sent 360-sample G9 buffers to the Mac in **adjust contact** state. That unattended check had no usable BPM. A scripted OpenAI request returned an accepted 19-word Listen display with one question in 4.91 seconds. The suite passed 88 Python tests. Both touch-controller fixtures matched 16 screen references, and the Arduino-ESP32 4.0.0 builds compiled. [Physical acceptance procedure](../hardware/plush-turtle/README.md#usb-recovery-and-mounted-pulse-checks)
 
 | Check | Reproduce on the demo Mac | Result |
 | --- | --- | --- |

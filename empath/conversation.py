@@ -5,6 +5,7 @@ import unicodedata
 
 
 TEXT_LIMIT = 400
+UNMATCHED_CLARIFICATION = "These are the original words. Use Help me say it if you want to write a question."
 
 _IDIOMS = (
     (r"(?:give|lend) (?:me|us|him|her|them) a hand", "help someone",
@@ -175,7 +176,7 @@ def _clarify(source, context):
         return "The speaker is asking what you’d like to do.", ""
     if _DIRECT_REQUEST.match(text):
         return "The speaker is asking about the action in the original message.", ""
-    return "These are the original words. Use Help me say it if you want to write a question.", ""
+    return UNMATCHED_CLARIFICATION, ""
 
 
 def _expand_fragment(part):

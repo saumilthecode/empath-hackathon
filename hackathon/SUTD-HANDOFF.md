@@ -28,13 +28,13 @@ The current build runs on the BOX‑3 turtle and local Mac. Planned interface ta
 
 | Check | Result |
 | --- | --- |
-| Python and firmware | 100 Python tests passed. GT911 and TT21100 each matched 16 screen references. The native USB firmware compiled with Arduino-ESP32 4.0.0. |
+| Python and firmware | The cleaned stage build passed 108 Python tests. GT911 and TT21100 each matched 16 screen references. The native USB firmware compiled with Arduino-ESP32 4.0.0. |
 | Browser | Chrome and WebKit completed the manual, communication-only and labeled replay exchanges. Checks covered 320 px with enlarged text, keyboard use, private drafts, explicit sharing, replies and revocation. Chrome ran local caption and clarification with scripted microphone audio. Axe found zero violations for the selected WCAG 2.0/2.1 A/AA rules across six checked states. |
 | Listen comparison | Nine cases used fixed transcripts across four evidence configurations. Acoustics changed zero of 18 matched local meaning and question outputs. In one optional GPT‑6.2 Sol run with masked ratings, context scored 16/18 for clarification and context plus acoustics scored 11/18. [Scores and examples](LISTEN-ABLATION.md) |
 | EMsense comparison | The production pipeline used the same synthetic estimate of 100 BPM against a 70 BPM baseline. The noisy classroom offered quieter words. Active play held the invitation. Mixed-source rows and pulse contact loss have separate fixture coverage. |
 | Stage assets | The Canva export has ten tagged 16:9 pages. The stage checker passed the PDF, one-page board, pilot cards, 25.1-second MP4 and package checks. |
 
-The tree learned a proposed policy from 8,000 generated examples. The comparisons above verify software behavior on scripted inputs. Earlier physical bench results are recorded separately. Participant usefulness and the mounted turtle remain open. [Bench evidence](EVIDENCE.md) · [Pilot protocol](EVALUATION.md)
+The team generated examples from a written policy and fitted a tree to approximate that policy. The comparisons above verify software behavior on scripted inputs. Earlier physical bench results are recorded separately. Participant usefulness and the mounted turtle remain open. [Bench evidence](EVIDENCE.md) · [Pilot protocol](EVALUATION.md)
 
 The demo Mac has the browser screenshots under `.build/empath-product-ui/before` and `.build/empath-product-ui/after`. The two embedded captures under `.build/empath-final-check` match on every reference screen.
 
@@ -49,6 +49,10 @@ python3 scripts/empath-stage.py --files-only
 
 Broader offline idioms can still produce a generic clarification. A canceled inference can finish in the background and briefly keep the recognizer busy.
 
+## Physical checks on the demo Mac
+
+On 29 November, the BOX-3 paired to the cleaned build over USB. A tester confirmed one-tap Quick Words playback and a readable Listen review from a fresh microphone clip. With steady fingertip contact, 23 of 24 live G9 status polls carried a usable estimate. After the tester lifted their finger, BPM cleared while the device stayed paired. Moving the cable to another Mac port restored the same session and fresh G9 samples automatically.
+
 ## Physical acceptance at SUTD
 
 - [ ] Check the mounted screen, thumb reach and cable strain. Speak and listen through the fabric with the BOX-3 at its intended position. Run safely on the table if the mount is unfinished.
@@ -59,6 +63,6 @@ Broader offline idioms can still produce a generic clarification. A canceled inf
 - [ ] Rehearse the same 100 BPM synthetic comparison in both activities. Check each input’s source label. Verify **Not now**, a manual check-in, caregiver reply and wearer feedback.
 - [ ] Run the five-minute talk on the venue projector. End the private sharing session, play the offline MP4 and confirm that the paper board is legible. Verify judge access to the submission files before submitting.
 
-The software pass used emulators and loopback sessions. The venue checks above are pending. The baseline checkout before this pass is `3ed906d9b28849b1affd8ca85aa6ec748fddc7c3`. The known-good stage fallback is the communication-only command with the local PDF, MP4 and paper board.
+The bench pass above used the physical BOX-3. The venue checks cover mounted use, recovery beside a spare board and the actual display. The baseline checkout before this pass is `3ed906d9b28849b1affd8ca85aa6ec748fddc7c3`. The known-good stage fallback is the communication-only command with the local PDF, MP4 and paper board.
 
 The BOX‑3 reports a mean change across successive acceleration samples at roughly one reading per second. The host multiplies the raw milligravity value by four and caps it at 100. **25 mg and any higher reading therefore give the model the same movement score.** The diagnostic row retains the raw value. [Firmware sampling](../firmware/box3_conversation/box3_conversation.ino) · [Host scaling](../empath/turtle_checkin.py)

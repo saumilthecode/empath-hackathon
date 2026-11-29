@@ -31,7 +31,7 @@ The BOX-3 measures relative room sound with its built-in mic and movement of the
 
 ## Main scene · noisy classroom
 
-Times are relative to the start of the demo scene. The five-minute [pitch](PITCH.md) uses the physical Listen and Quick Words exchange first. Use the browser scene below if the USB connection is unavailable, or for the ten-minute final.
+Times are relative to the start of the demo scene. The five-minute [pitch](PITCH.md) uses the physical Listen and Quick Words exchange first. Use the browser scene below if the USB connection is unavailable.
 
 | Time | Stage action | What the audience sees |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ The built-in BOX‑3 mic supplies the live sound level if HW‑485 A0 clips. The
 ## Capture for the backup and rehearsal gate
 
 - The [25-second classroom backup](empath-demo-backup.mp4) is a silent capture of a scripted manual check-in. The [ten-slide offline PDF](empath-pitch-offline.pdf) includes firmware renders, the caregiver handoff and the labeled replay. Use `make empath-record-care` on the demo Mac to regenerate the clip with Playwright’s FFmpeg component and system FFmpeg installed.
-- Run one complete rehearsal with adult teammates, including Listen, the caregiver window waiting, the confirmed share, the accommodation, and the student’s feedback. The team can capture additional bench or synthetic clips for the longer finals slot. Keep window titles and session links outside the frame.
+- Run one complete rehearsal with adult teammates, including Listen, the caregiver window waiting, the confirmed share, the accommodation, and the student’s feedback. Keep the labeled bench and replay clips available for questions. Keep window titles and session links outside the frame.
 - Play the MP4 and open the PDF on the demo Mac with Wi-Fi off. Check that the care reply and student feedback are readable from across the room. Keep both files together with the deck.
 - If the student uses **Hear my draft** during rehearsal, use headphones for the private preview.
 - Repeat the timed demo after closing both role windows. Pass when two people can run the whole exchange from a fresh session, the short role-play fits the five-minute preliminary slot, and the fallback plays without a network.

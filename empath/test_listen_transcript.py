@@ -83,6 +83,16 @@ class ListenTranscriptTest(unittest.TestCase):
             self.assertIn("previous turn mentioned a problem", self.box.draft["feedback"])
             self.assertIn("7.5 semitones", self.box.draft["explanation"])
 
+    def test_local_listen_keeps_clear_questions_and_requests_read_only(self):
+        self.box.configure_listen(self.box.token, enabled=False)
+        for capture_id, phrase in enumerate(("How many minutes do I have?", "Could you close the door?",
+                                             "Would you like a break?"), start=1):
+            with self.subTest(phrase=phrase):
+                self.audio(capture_id, phrase, {"pitch_span": 1.2, "words_per_second": 1.8})
+                self.assertEqual(self.box.draft["source"], phrase)
+                self.assertEqual(self.box.draft["text"], "")
+                self.assertTrue(self.box.draft["feedback"])
+
     def test_unfamiliar_indirect_request_is_tentatively_explained_offline(self):
         self.box.configure_listen(self.box.token, enabled=False)
         self.audio(1, "This paragraph could use another pass.", {})

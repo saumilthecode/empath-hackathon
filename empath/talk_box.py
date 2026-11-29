@@ -5,7 +5,7 @@ from threading import Event, RLock, Thread
 from time import monotonic
 
 from care_box import NOTICE_TEXT, pulse_input, pulse_notice
-from conversation import assist, clear_reply
+from conversation import UNMATCHED_CLARIFICATION, assist, clear_reply
 from listen_feedback import DISPLAY_WORD_LIMIT, HISTORY_LIMIT, STYLE_GUIDANCE, TONE_LABELS, ListenSettings, display_word_count, request_feedback
 from talk_sessions import MESSAGE_LIMIT
 from turtle_checkin import DEMO_BASELINE_BPM, DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
@@ -48,9 +48,7 @@ def listen_review(result, features, context):
 
     explanation = result["explanation"]
     question = result["draft"]
-    if clear_reply(result["source"]):
-        return explanation, ""
-    if question:
+    if explanation != UNMATCHED_CLARIFICATION:
         return explanation, question
     if display_word_count(result["source"]) <= 5 and literal_sentiment(result["source"]) == "Positive":
         span, pace = features.get("pitch_span"), features.get("words_per_second")
@@ -61,11 +59,9 @@ def listen_review(result, features, context):
             if different_context:
                 explanation += " The previous turn mentioned a problem."
             question = "Does that work for you?"
-        else:
-            explanation = "The words express approval."
-    if explanation.startswith("These are the original words."):
-        explanation = "You can ask for clearer wording if any part is unclear."
-    return explanation, question or "Could you say that another way?"
+            return explanation, question
+        return "The words express approval.", "Could you say that another way?"
+    return "You can ask for clearer wording if any part is unclear.", "Could you say that another way?"
 
 
 class TalkBox:

@@ -110,62 +110,21 @@ def verify_captions(page, automatic_checkin):
     print("Caption delays in ms:", [cue["caption_delay_ms"] for cue in report["captions"]], flush=True)
 
 
-def verify_expression(context, page, url, usb, folder):
+def verify_quick_words_link(context, page, url, usb):
     if usb:
         page.get_by_role("button", name="Request a pause").click()
     else:
         expect(page.locator("#pulse-notice")).to_contain_text("The rehearsal signal stayed above baseline", timeout=30000)
     with context.expect_page() as opened:
-        page.get_by_role("link", name="Open private draft").click()
+        page.get_by_role("link", name="Open Quick Words").click()
     wearer = opened.value
-    expect(wearer.locator("#private-checkin")).to_contain_text("What would help right now?" if usb else "synthetic pulse")
-    draft = wearer.get_by_label("Your message", exact=True)
-    guidance = wearer.get_by_label("What would help?")
-    draft.fill("I need more time to process what you said.")
-    guidance.fill("Give me a moment, then repeat the first step.")
-    wearer.get_by_role("button", name="Set up partner view").click()
-    link = wearer.get_by_role("link", name="Open partner view")
-    with context.expect_page() as opened:
-        link.click()
-    partner = opened.value
-    status = partner.locator("#partner-status")
-    expect(status).to_have_text("Waiting for a message")
-
-    viewer = link.get_attribute("href").split("#", 1)[1]
-    endpoint = f"{url}/api/express/partner?token={viewer}"
-    shares = []
-    wearer.on("request", lambda request: shares.append(request) if request.url.endswith("/api/express/share") else None)
-    guidance.press("Enter")
-    assert context.request.get(endpoint).json() == {"active": True, "message": None, "response": None}
-    expect(status).to_have_text("Waiting for a message")
-    assert not shares, "Enter in the guidance field initiated sharing"
-
-    wearer.get_by_role("button", name="Share with partner").press("Enter")
-    expect(partner.locator("#partner-message")).to_have_text(draft.input_value())
-    expect(partner.locator("#partner-guidance")).to_contain_text(guidance.input_value())
-    assert set(context.request.get(endpoint).json()["message"]) == {"id", "text", "guidance", "shared_at"}
-    assert not context.request.post(f"{url}/api/express/clear", data={"owner": viewer}).json()["active"]
-    partner.get_by_role("button", name="I understand").click()
-    expect(wearer.locator("#partner-response")).to_have_text("Your partner confirmed they understood.")
-    partner.get_by_role("button", name="Can you clarify?").click()
-    expect(wearer.locator("#partner-response")).to_have_text("Your partner asked for clarification.")
-    partner.screenshot(path=folder / "companion.png")
-
-    long_guidance = "Open https://example.org/board/2c46aecb45354c6b897215b84727f20e4ad341bc26764fffa887ee0f8de08878"
-    partner.set_viewport_size({"width": 320, "height": 760})
-    guidance.fill(long_guidance)
-    wearer.get_by_role("button", name="Share with partner").press("Enter")
-    expect(partner.locator("#partner-guidance")).to_contain_text(long_guidance)
-    assert partner.evaluate("document.documentElement.scrollWidth === innerWidth"), "Guidance overflowed partner view"
-
-    wearer.get_by_role("button", name="Hide message").press("Enter")
-    expect(draft).to_be_focused()
-    expect(status).to_have_text("Waiting for a message")
-    expect(partner.locator("#partner-message")).to_be_empty()
-    wearer.get_by_role("button", name="End sharing").press("Enter")
-    expect(wearer.get_by_role("button", name="Set up partner view")).to_be_focused()
-    expect(status).to_contain_text("expired")
-    print("Private draft, keyboard consent, both replies, hide and end passed.", flush=True)
+    expect(wearer).to_have_url(url + "/communicate")
+    expect(wearer.get_by_role("heading", name="What do you need?")).to_be_visible()
+    wearer.get_by_role("button", name="Too loud", exact=True).click()
+    expect(wearer.locator("#selection")).to_have_text("Too loud")
+    expect(wearer.get_by_role("button", name="Share my message")).to_be_disabled()
+    wearer.close()
+    print("Listen check-in opened a private Quick Words draft.", flush=True)
 
 
 def verify_browser(url, audio, args, folder):
@@ -186,7 +145,7 @@ def verify_browser(url, audio, args, folder):
         else:
             print("Live USB pulse records received from the connected device.", flush=True)
         verify_captions(page, bool(calibrated))
-        verify_expression(context, page, url, args.usb, folder)
+        verify_quick_words_link(context, page, url, args.usb)
         page.get_by_role("button", name="Disconnect", exact=True).click()
         expect(page.locator("#pulse-graph")).to_be_hidden()
         expect(page.locator("#pulse-notice")).to_be_hidden()
@@ -194,7 +153,7 @@ def verify_browser(url, audio, args, folder):
         expect(page.locator("#pulse-notice")).to_contain_text("Pause whenever you're ready.")
         page.get_by_role("button", name="Dismiss").click()
         expect(page.locator("#pulse-notice")).to_be_hidden()
-        for route in ("/", "/express", "/study", "/partner"):
+        for route in ("/", "/communicate", "/conversation", "/pilot", "/study"):
             mobile = context.new_page()
             mobile.set_viewport_size({"width": 320, "height": 760})
             mobile.goto(url + route, wait_until="networkidle")
@@ -203,7 +162,7 @@ def verify_browser(url, audio, args, folder):
         assert not errors, errors
         assert "EMpath" in (folder / "server.log").read_text()
         browser.close()
-    print("Manual pause without a sensor and all four 320 px views passed.", flush=True)
+    print("Manual pause without a sensor and the active 320 px views passed.", flush=True)
 
 
 def main():

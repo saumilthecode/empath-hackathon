@@ -20,7 +20,7 @@ from conversation import assist
 from express import ExpressSessions
 from listen_feedback import ListenSettings
 from natural_voice import VOICE_PRESETS
-from talk_box import ACOUSTIC_ENHANCED, TalkBox
+from talk_box import ACOUSTIC_ENHANCED, CONTEXT_FIRST, TalkBox
 from talk_sessions import INVITE_SECONDS, MESSAGE_LIMIT, TalkSessions
 from turtle_checkin import DEFAULT_QUICK_WORDS, DEMO_BASELINE_BPM, SCENES, rehearsal_checkin
 
@@ -42,10 +42,6 @@ ROUTES = {
     "/study-practice.json": ("study-practice.json", "application/json; charset=utf-8"),
     "/pilot": ("pilot.html", "text/html; charset=utf-8"),
     "/pilot.js": ("pilot.js", "text/javascript; charset=utf-8"),
-    "/express": ("express.html", "text/html; charset=utf-8"),
-    "/express.js": ("express.js", "text/javascript; charset=utf-8"),
-    "/partner": ("partner.html", "text/html; charset=utf-8"),
-    "/partner.js": ("partner.js", "text/javascript; charset=utf-8"),
     "/communicate": ("communicate.html", "text/html; charset=utf-8"),
     "/conversation": ("conversation.html", "text/html; charset=utf-8"),
     "/conversation.js": ("conversation.js", "text/javascript; charset=utf-8"),
@@ -62,7 +58,6 @@ for need in CARE_OPTIONS["needs"]:
     ROUTES[f"/{path}"] = (path, "image/png")
 PULSE_ACTIONS = {"connect", "disconnect", "baseline", "support", "dismiss"}
 PULSE_RESERVED_MESSAGE = "Pulse is in use on a private communication screen."
-EXPRESS_ACTIONS = {"start", "share", "clear", "close", "status", "respond"}
 MAX_BODY_BYTES = 450_000
 TRANSCRIPTION_OPTIONS = {"language": "en", "fp16": False, "temperature": 0, "condition_on_previous_text": False}
 COMMUNICATION_ONLY_MESSAGE = "This session uses letters and symbols. Start the full EMpath app for captions and the sensor."
@@ -75,7 +70,7 @@ COMPANION_ASSETS = frozenset((
 
 class RequestHandler(BaseHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
-        if self.path.startswith(("/api/express/", "/api/care/", "/api/conversation/")):
+        if self.path.startswith(("/api/care/", "/api/conversation/", "/api/express/")):
             return
         if self.path != "/api/pulse" or code != 200:
             super().log_request(code, size)
@@ -118,12 +113,11 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-        elif communication_only and (self.path in ("/express", "/partner", "/study") or
-                                     self.path.startswith(("/api/pulse", "/api/express/"))):
+        elif communication_only and (self.path == "/study" or self.path.startswith("/api/pulse")):
             self.send_json({"error": COMMUNICATION_ONLY_MESSAGE}, 503)
-        elif self.path.startswith(("/api/express/partner?", "/api/care/view?")):
+        elif self.path.startswith("/api/care/view?"):
             token = parse_qs(urlsplit(self.path).query).get("token", [""])[0]
-            self.send_json(self.server.express.view(token, care=self.path.startswith("/api/care/")))
+            self.send_json(self.server.express.view(token, care=True))
         elif self.path == "/api/pulse":
             reading = self.server.express.access_pulse(None, self.server.pulse.snapshot, allow_unclaimed=True)
             self.send_json(reading if reading is not None else
@@ -151,11 +145,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.handle_care(self.path.removeprefix("/api/care/"))
             return
         if self.server.model_name is None and (self.path == "/api/analyze" or
-                                               self.path.startswith(("/api/pulse/", "/api/express/"))):
+                                               self.path.startswith("/api/pulse/")):
             self.send_json({"error": COMMUNICATION_ONLY_MESSAGE}, 503)
-            return
-        if self.path.startswith("/api/express/"):
-            self.handle_express(self.path.removeprefix("/api/express/"))
             return
         action = self.path.removeprefix("/api/pulse/")
         if self.path != "/api/analyze" and (not self.path.startswith("/api/pulse/") or action not in PULSE_ACTIONS):
@@ -253,7 +244,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         origins = {f"http://{host}:{self.server.server_port}" for host in ("127.0.0.1", "localhost")}
         if not origin or origin in origins:
             return True
-        self.send_json({"error": "Open EMexpress on this Mac."}, 403)
+        self.send_json({"error": "Open EMpath on this Mac."}, 403)
         return False
 
     def session_body(self):
@@ -376,41 +367,6 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.send_json({"error": str(error)}, 400)
         except RuntimeError:
             self.send_json({"error": "The local voice is unavailable. Try again."}, 503)
-
-    def handle_express(self, action):
-        if action not in EXPRESS_ACTIONS:
-            self.send_json({"error": "Unknown partner action."}, 404)
-            return
-        if not self.local_origin():
-            return
-        try:
-            body = self.session_body()
-            if action == "start":
-                self.send_json(self.server.express.create())
-                return
-            if action == "respond":
-                viewer, message_id, reply = (body.get(key) for key in ("viewer", "message_id", "response"))
-                if not isinstance(viewer, str) or not isinstance(message_id, str) or reply not in ("understood", "clarify"):
-                    raise ValueError("Invalid partner reply.")
-                if not self.server.express.respond(viewer, message_id, reply):
-                    self.send_json({"error": "That message is no longer visible."}, 409)
-                    return
-                self.send_json({"accepted": True})
-                return
-            owner = body.get("owner")
-            if not isinstance(owner, str) or len(owner) != 48:
-                raise ValueError("Open a partner view first.")
-            text = body.get("text")
-            guidance = body.get("guidance", "")
-            if action == "share":
-                if not isinstance(text, str) or not 0 < len(text.strip()) <= 280:
-                    raise ValueError("Write a message between 1 and 280 characters.")
-                if not isinstance(guidance, str) or len(guidance.strip()) > 160:
-                    raise ValueError("Keep the optional request under 160 characters.")
-                text, guidance = text.strip(), guidance.strip() or None
-            self.send_json(self.server.express.update(owner, action, text, guidance))
-        except ValueError as error:
-            self.send_json({"error": str(error)}, 400)
 
     def handle_care(self, action):
         if action not in {"start", "status", "share", "clear", "close", "context", "respond", "feedback",
@@ -812,8 +768,14 @@ def main(*, pulse_factory=None, default_port=8765, demo_fusion=False):
     parser.add_argument("--companion-bind", type=companion_address, help="Enable partner devices on one private IPv4 interface.")
     parser.add_argument("--companion-port", type=int, default=8791, help="Partner-device HTTP port.")
     args = parser.parse_args()
+    pitch_method = os.environ.get("EMPATH_LISTEN_PITCH", "legacy")
+    listen_mode = os.environ.get("EMPATH_LISTEN_INFERENCE", ACOUSTIC_ENHANCED)
     model = pulse = None
     if not args.communication_only:
+        if pitch_method not in ("legacy", "praat"):
+            parser.error("EMPATH_LISTEN_PITCH must be legacy or praat")
+        if listen_mode not in (ACOUSTIC_ENHANCED, CONTEXT_FIRST):
+            parser.error("EMPATH_LISTEN_INFERENCE must be acoustic-enhanced or context-first")
         if pulse_factory is None:
             from pulse import PulseReader
 
@@ -829,8 +791,6 @@ def main(*, pulse_factory=None, default_port=8765, demo_fusion=False):
         server.express = ExpressSessions()
         server.talk = TalkSessions()
         transcribe_clip = partial(transcribe_box, model, server.inference_lock)
-        pitch_method = os.environ.get("EMPATH_LISTEN_PITCH", "legacy")
-        listen_mode = os.environ.get("EMPATH_LISTEN_INFERENCE", ACOUSTIC_ENHANCED)
         server.talk_box = TalkBox(server.talk, transcribe_clip, BOX_PHRASES)
         clear_invitation = pulse.clear_private_invitation if pulse is not None else None
         server.care_box = TalkBox(CareBoxSession(server.express, CARE_OPTIONS, BOX_PHRASES, pulse=pulse,

@@ -15,7 +15,6 @@ const support = document.getElementById("pulse-support");
 const listen = document.getElementById("listen");
 const notice = document.getElementById("pulse-notice");
 const noticeText = document.getElementById("pulse-notice-text");
-const express = document.getElementById("pulse-express");
 const dismiss = document.getElementById("pulse-dismiss");
 const graph = document.getElementById("pulse-graph");
 const stateLabels = {
@@ -112,13 +111,9 @@ function render() {
   const reason = manualPause ? "manual" : listen.dataset.handlingAudio === "true" ? null : reading.support_reason;
   notice.hidden = !reason;
   const prompt = reason === "baseline" ?
-    (reading.simulated ? "The rehearsal signal stayed above baseline. Open a private draft to continue the rehearsal." :
+    (reading.simulated ? "The rehearsal signal stayed above baseline. Open Quick Words to choose a message." :
       "Your pulse has stayed above your baseline. Would you like help communicating?") : "Pause whenever you're ready.";
   if (reason && noticeText.textContent !== prompt) noticeText.textContent = prompt;
-  if (reason) {
-    const draftContext = reason === "baseline" ? (reading.simulated ? "rehearsal" : "baseline") : "manual";
-    express.href = `/express#${draftContext}`;
-  }
   drawPulseWaveform(graph, reading.samples);
 }
 

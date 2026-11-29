@@ -2,6 +2,8 @@ import re
 
 import numpy as np
 
+from conversation import TEXT_LIMIT, UNMATCHED_CLARIFICATION, assist
+
 
 SAMPLE_RATE = 16_000
 POSITIVE = set("awesome best excellent excited fantastic glad good great happy love nice perfect wonderful amazing".split())
@@ -122,6 +124,17 @@ def analyze_cues(transcript, samples, history):
     elif span is None and suggestion is None:
         interpretation = "Delivery unclear"
         explanation = "There was too little consistent pitch to characterize the delivery."
+
+    # Reuse the wording review when it recognizes a specific request or uncertainty.
+    try:
+        wording = assist("clarify", transcript[:TEXT_LIMIT], history[-1][:TEXT_LIMIT] if history else "")
+    except ValueError:
+        wording = None
+    if wording and wording["explanation"] != UNMATCHED_CLARIFICATION:
+        suggestion = wording["draft"] or None
+        interpretation = "Possible ambiguity" if suggestion else "No clear mismatch"
+        explanation = wording["explanation"]
+        text_only = {"interpretation": interpretation, "explanation": explanation, "clarification": suggestion}
 
     return {
         "literal_sentiment": sentiment,
