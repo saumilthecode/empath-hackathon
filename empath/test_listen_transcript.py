@@ -94,6 +94,18 @@ class ListenTranscriptTest(unittest.TestCase):
         self.assertEqual(packet["draft"], "Does that work for you?")
         self.assertEqual(packet["feedback_source"], "local")
 
+    def test_printer_rehearsal_accepts_the_context_seen_by_the_generic_fallback(self):
+        for printer_demo, tone in ((False, "Tone unclear"), (True, "Possible sarcasm")):
+            with self.subTest(printer_demo=printer_demo):
+                self.pair_box(printer_demo=printer_demo)
+                self.box.configure_listen(self.box.token, enabled=False)
+                self.audio(1, "That's wonderful.", {})
+                self.assertEqual(self.box.draft["tone_label"], "Tone unclear")
+                self.audio(2, "So the printer crashed again. Now our assignment is gone.", {})
+                self.audio(3, "That's wonderful.", {})
+                self.assertEqual(self.box.draft["tone_label"], tone)
+                self.assertEqual(self.box.draft["text"], "Does that work for you?")
+
     def test_context_first_keeps_delivery_visible_but_excludes_it_from_both_semantic_paths(self):
         features = {"pitch_span": 1.2, "words_per_second": 1.8}
         with patch("talk_box.request_feedback", return_value=None) as provider:

@@ -44,12 +44,14 @@ def listen_semantic_features(features, mode):
     return features if mode == ACOUSTIC_ENHANCED else {}
 
 
-def is_printer_demo_exchange(source, context):
-    from cues import words
+def is_printer_demo_exchange(source, context, *, rehearsal=False):
+    from cues import literal_sentiment, words
 
     reply = " ".join(words(source))
     if reply not in ("that's wonderful", "thats wonderful", "that is wonderful"):
         return False
+    if rehearsal and literal_sentiment(context) == "Negative":
+        return True
     return bool(re.fullmatch(
         r"(?:the )?printer crash(?:ed)?(?: again)?(?: and)? (?:our|the) assignment(?:'s|s| is) gone",
         " ".join(words(context)),
@@ -79,7 +81,7 @@ class TalkBox:
     """Attach a USB BOX-3 to one participant at a time."""
 
     def __init__(self, sessions, transcribe, phrases, *, transcript_limit=None, listen_settings=None,
-                 listen_mode=ACOUSTIC_ENHANCED):
+                 listen_mode=ACOUSTIC_ENHANCED, printer_demo=False):
         self.sessions = sessions
         self.transcribe = transcribe
         self.phrases = phrases
@@ -96,6 +98,7 @@ class TalkBox:
         self.listen_defaults = listen_settings or ListenSettings()
         self.listen_settings = self.listen_defaults
         self.listen_mode = listen_mode
+        self.printer_demo = printer_demo
         self.listen_preference = ""
         self.listen_history = deque(maxlen=HISTORY_LIMIT)
         self.listen_worker = None
@@ -586,9 +589,9 @@ class TalkBox:
         delivery = describe_delivery(features)
         feedback_source = "local"
         direct_reply = clear_reply(source)
-        printer_demo = is_printer_demo_exchange(source, context)
+        printer_demo = is_printer_demo_exchange(source, context, rehearsal=self.printer_demo)
         if printer_demo:
-            feedback = "The praise follows news that the assignment is gone."
+            feedback = "The positive reply follows a reported problem."
             question, tone = "Does that work for you?", "sarcastic"
         else:
             feedback, question = listen_review(result, semantic_features, context)

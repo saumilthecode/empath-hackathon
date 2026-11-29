@@ -703,6 +703,8 @@ def main():
     parser = argparse.ArgumentParser(description="Run EMpath on this computer.")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--model", default="tiny.en", choices=("tiny.en", "base.en", "small.en"))
+    parser.add_argument("--printer-demo", action="store_true",
+                        help="Allow wording variations in the first clip of the scripted printer exchange.")
     parser.add_argument("--communication-only", action="store_true", help="Start without captions, a model or the sensor.")
     parser.add_argument("--companion-bind", type=companion_address, help="Enable partner devices on one private IPv4 interface.")
     parser.add_argument("--companion-port", type=int, default=8791, help="Partner-device HTTP port.")
@@ -733,7 +735,7 @@ def main():
                                                 clear_invitation=clear_invitation),
                                   partial(transcribe_clip, analyze_delivery=True, pitch_method=pitch_method),
                                   BOX_PHRASES, transcript_limit=160, listen_settings=ListenSettings.from_environment(),
-                                  listen_mode=listen_mode)
+                                  listen_mode=listen_mode, printer_demo=args.printer_demo)
         suffix = "/communicate (communication only)" if args.communication_only else ""
         try:
             with companion_listener(args.companion_bind, args.companion_port, server.talk, server.talk_box.sync) as origin:
