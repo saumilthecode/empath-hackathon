@@ -5,7 +5,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from verify import CHROME, demo_server, open_disclosure, start_conversation
+from verify import CHROME, demo_server, open_disclosure
 
 
 TILE_TOP = "(tile) => tile.getBoundingClientRect().top + window.scrollY"
@@ -28,10 +28,8 @@ def verify_care(browser, url, args, evidence):
         assert wearer.request.get(url + "/pilot").ok
         expect(child.get_by_role("link", name="Listen", exact=True)).to_be_hidden()
         expect(child.locator("#turtle-pulse")).to_be_hidden()
-        conversation = wearer.new_page()
-        conversation.goto(url + "/conversation")
-        expect(conversation.get_by_role("link", name="Listen", exact=True)).to_be_hidden()
-        conversation.close()
+        for retired in ("/conversation", "/companion", "/study"):
+            assert wearer.request.get(url + retired).status == 404
     else:
         quick_words = sensor.get_by_role("navigation", name="Main navigation").get_by_role("link", name="Quick Words")
         expect(quick_words).to_have_attribute("href", "/communicate")
@@ -101,7 +99,7 @@ def verify_care(browser, url, args, evidence):
     custom_choice.click()
     draft_text.fill(private_text)
     navigation = child.get_by_role("navigation", name="Main navigation")
-    conversation_link = child.locator("#operator-tools").get_by_role("link", name="Conversation", exact=True)
+    pilot_link = child.locator("#operator-tools").get_by_role("link", name="Paired adult pilot")
     quick_words_link = navigation.get_by_role("link", name="Quick Words", exact=True)
     quick_words_link.click()
     expect(link).to_have_attribute("href", initial_address)
@@ -109,13 +107,14 @@ def verify_care(browser, url, args, evidence):
     assert public_view(initial_address) == {"active": True, "message": None, "response": None, "context": "unknown",
                                             "caregiver_observation": "", "feedback": None}
 
+    board_url = child.url
     open_disclosure(child, "#operator-tools")
-    conversation_link.click()
-    expect(child).to_have_url(url + "/conversation")
+    pilot_link.click()
+    expect(child).to_have_url(url + "/pilot")
     expect(caregiver.locator("#connection-status")).to_contain_text("link has ended")
     assert public_view(initial_address) == {"active": False, "message": None, "response": None}
-    quick_words_link.click()
-    expect(child).to_have_url(url + "/communicate")
+    child.go_back()
+    expect(child).to_have_url(board_url)
     expect(draft_text).to_have_value(private_text)
     expect(child.locator("#selection")).to_have_text(private_text)
     expect(link).to_be_hidden()
@@ -125,13 +124,13 @@ def verify_care(browser, url, args, evidence):
     expect(draft_text).to_have_value("")
     expect(custom_choice).to_have_attribute("aria-pressed", "false")
     open_disclosure(child, "#operator-tools")
-    conversation_link.click()
-    quick_words_link.click()
+    pilot_link.click()
+    child.go_back()
     expect(draft_text).to_have_value("")
     expect(custom_choice).to_have_attribute("aria-pressed", "false")
     expect(link).to_be_hidden()
 
-    if not args.usb and not args.communication_only:
+    if not args.communication_only:
         expect(child.get_by_role("button", name="Enable pulse check-ins")).to_be_hidden()
         open_disclosure(child, "#turtle-pulse")
         expect(child.locator("#turtle-pulse-status")).to_have_text("Pulse check-ins are off.")
@@ -144,9 +143,6 @@ def verify_care(browser, url, args, evidence):
         child.get_by_role("button", name="Clear draft").click()
         expect(child.locator("#checkin")).to_be_hidden()
         sensor.bring_to_front()
-        expect(sensor.locator("#pulse-status")).to_have_text("Pulse check-ins are active in another Quick Words tab.")
-        expect(sensor.locator("#pulse-button")).to_be_hidden()
-        expect(sensor.locator("#pulse-device-tools")).to_be_hidden()
         sensor.get_by_role("button", name="Request a pause").click()
         expect(sensor.locator("#pulse-notice")).to_contain_text("Pause whenever you're ready.")
         with sensor.expect_popup() as opened_draft:
@@ -157,7 +153,6 @@ def verify_care(browser, url, args, evidence):
         draft.close()
         sensor.get_by_role("button", name="Dismiss", exact=True).click()
         expect(sensor.locator("#pulse-notice")).to_be_hidden()
-        expect(sensor.locator("#pulse-status")).to_contain_text("another Quick Words tab")
         child.bring_to_front()
 
     setup.click()
@@ -206,7 +201,7 @@ def verify_care(browser, url, args, evidence):
     expect(caregiver.get_by_role("button", name="Share activity")).to_be_disabled()
 
     other = None
-    if not args.usb and not args.communication_only:
+    if not args.communication_only:
         expect(child.get_by_role("button", name="Turn off pulse check-ins")).to_be_visible()
         other = wearer.new_page()
         other.goto(url + "/communicate")
@@ -221,8 +216,6 @@ def verify_care(browser, url, args, evidence):
         expect(caregiver.locator("#turtle-pulse")).to_have_count(0)
         child.evaluate("document.fonts.ready")
 
-    if args.usb:
-        start_conversation(sensor, args.usb)
     expect(checkin).to_be_visible()
     checkin.click()
     expect(checkin).to_have_attribute("aria-expanded", "true")
@@ -340,7 +333,7 @@ def verify_care(browser, url, args, evidence):
         expect(other.locator("#turtle-pulse-status")).to_have_text("Pulse check-ins are off.")
         expect(other.locator("#turtle-pulse-graph")).to_be_hidden()
     assert not errors, errors
-    subject = "communication only" if args.communication_only else "live USB" if args.usb else "no sensor"
+    subject = "communication only" if args.communication_only else "no sensor"
     print(f"PASS ({subject}) — setup, context, choice, explicit sharing, scoped disclosure, caregiver action, child feedback, revocation, and text reflow.", flush=True)
 
 
@@ -349,12 +342,9 @@ def main():
     parser.add_argument("--server-python", required=True)
     parser.add_argument("--chrome", default=CHROME)
     parser.add_argument("--webkit", action="store_true", help="Use Playwright WebKit instead of Google Chrome.")
-    sources = parser.add_mutually_exclusive_group()
-    sources.add_argument("--usb")
-    sources.add_argument("--manual", action="store_true")
-    sources.add_argument("--communication-only", action="store_true")
+    parser.add_argument("--communication-only", action="store_true")
     options = parser.parse_args()
-    source = "communication-only" if options.communication_only else "usb" if options.usb else "no-sensor"
+    source = "communication-only" if options.communication_only else "no-sensor"
     folder = Path(".build/empath-verify/caregiver").resolve() / (f"webkit-{source}" if options.webkit else source)
     folder.mkdir(parents=True, exist_ok=True)
     with demo_server(options.server_python, folder,

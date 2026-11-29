@@ -1,3 +1,5 @@
+"""In-memory dialogue for the wording and private-draft test fixtures."""
+
 import re
 import secrets
 from threading import Lock
@@ -8,80 +10,32 @@ from unicodedata import category
 MESSAGE_LIMIT = 400
 IDLE_SECONDS = 30 * 60
 HISTORY_LIMIT = 24
-INVITE_SECONDS = 120
 REQUEST_LIMIT = 96
 REQUEST_ID = re.compile(r"[0-9a-f]{32}")
 
 
 class TalkSessions:
-    """Two equivalent participants in a temporary, local conversation."""
+    """Two participants for exercising dialogue without a browser."""
 
     def __init__(self):
         self.lock = Lock()
         self.participants = {}
-        self.invites = {}
 
-    def _clear_invite(self, room):
-        invite = room.pop("invite", None)
-        if invite:
-            self.invites.pop(invite, None)
-
-    def _participant(self, token, companion):
+    def _participant(self, token):
         if not isinstance(token, str) or len(token) != 48:
             raise ValueError("Open an active conversation.")
         entry = self.participants.get(token)
         if entry is None:
             return None
-        room, side = entry
-        is_companion = side == 1 and room.get("companion", False)
-        if is_companion != companion or room["expires"] <= monotonic():
+        room, _ = entry
+        if room["expires"] <= monotonic():
             return None
         return entry
-
-    def make_invite(self, token):
-        with self.lock:
-            entry = self._participant(token, companion=False)
-            if not entry or entry[1] != 0:
-                raise ValueError("Create the partner link from the host view.")
-            room, _ = entry
-            if room.get("second_seen"):
-                raise ValueError("The other seat in this conversation is already in use.")
-            self._clear_invite(room)
-            invite = secrets.token_hex(24)
-            room["invite"] = invite
-            self.invites[invite] = (room, monotonic() + INVITE_SECONDS)
-            return invite
-
-    def revoke_invite(self, token, invite):
-        with self.lock:
-            entry = self._participant(token, companion=False)
-            if entry and entry[1] == 0 and entry[0].get("invite") == invite:
-                self._clear_invite(entry[0])
-
-    def join(self, invite):
-        if not isinstance(invite, str) or len(invite) != 48:
-            raise ValueError("Ask the host for a new partner link.")
-        with self.lock:
-            entry = self.invites.get(invite)
-            if not entry:
-                raise ValueError("This link was used or replaced. Ask the host for a new link.")
-            room, expires = entry
-            self._clear_invite(room)
-            if expires <= monotonic() or room["expires"] <= monotonic() or room.get("second_seen"):
-                raise ValueError("This link expired or the other seat is in use. Ask the host for a new link.")
-            first, second = room["tokens"]
-            del self.participants[second]
-            token = secrets.token_hex(24)
-            room["tokens"] = (first, token)
-            room["second_seen"] = room["companion"] = True
-            self.participants[token] = (room, 1)
-            return {"token": token, **self._view(room, 1)}
 
     def start(self):
         with self.lock:
             for token, (room, _) in tuple(self.participants.items()):
                 if room["expires"] <= monotonic():
-                    self._clear_invite(room)
                     del self.participants[token]
             if len(self.participants) >= 80:
                 raise ValueError("End another conversation before starting a new one.")
@@ -92,18 +46,14 @@ class TalkSessions:
             self.participants[second] = (room, 1)
             return {"token": first, "partner": second, **self._view(room, 0)}
 
-    def action(self, token, action, *, text=None, message_id=None, companion=False,
+    def action(self, token, action, *, text=None, message_id=None,
                request_id=None, reply_to=None):
         with self.lock:
-            entry = self._participant(token, companion)
+            entry = self._participant(token)
             if not entry:
                 return {"active": False, "messages": []}
             room, side = entry
-            if side == 1 and not room.get("second_seen"):
-                room["second_seen"] = True
-                self._clear_invite(room)
             if action == "end":
-                self._clear_invite(room)
                 for participant in room["tokens"]:
                     del self.participants[participant]
                 return {"active": False, "messages": []}
@@ -153,8 +103,6 @@ class TalkSessions:
     def _view(room, side):
         return {
             "active": True,
-            "companion_joined": room.get("companion", False),
-            "can_invite": side == 0 and not room.get("second_seen"),
             "supports_replies": True,
             "messages": [
                 {"id": item["id"], "mine": item["side"] == side, "text": item["text"],

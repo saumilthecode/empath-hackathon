@@ -8,7 +8,7 @@ from care_box import CareBoxSession
 from express import ExpressSessions
 from listen_feedback import ListenSuggestion
 from talk_box import TalkBox
-from talk_sessions import MESSAGE_LIMIT
+from conversation import TEXT_LIMIT
 
 
 class ListenTranscriptTest(unittest.TestCase):
@@ -228,7 +228,7 @@ class ListenTranscriptTest(unittest.TestCase):
             "to meet us by the big clock after lunch. Bring water, a pencil and your notebook too. Please leave "
             "the red folder right where it is. The last words matter."
         )
-        self.assertGreater(len(transcript), MESSAGE_LIMIT)
+        self.assertGreater(len(transcript), TEXT_LIMIT)
         pcm = b"\x01\x00" * (MAX_CAPTURE_BYTES // 2)
         capture = Capture()
         capture.accept({"event": "audio_begin", "mode": "clarify", "rate": SAMPLE_RATE, "capture_id": 7})
@@ -244,7 +244,7 @@ class ListenTranscriptTest(unittest.TestCase):
         with patch("talk_box.request_feedback", return_value=suggestion) as provider:
             self.box.event(self.bridge, self.box.token, event)
         self.transcribe.assert_called_once_with(pcm)
-        self.assertEqual(provider.call_args.kwargs["transcript"], transcript[:MESSAGE_LIMIT])
+        self.assertEqual(provider.call_args.kwargs["transcript"], transcript[:TEXT_LIMIT])
         self.assertEqual(self.box.draft["source"], transcript)
         self.assertIsNone(self.sessions.view(self.room["viewer"], care=True)["message"])
         packet = self.bridge.send_state.call_args.args[0]

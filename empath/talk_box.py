@@ -6,10 +6,9 @@ from threading import Event, RLock, Thread
 from time import monotonic
 
 from care_box import NOTICE_TEXT, pulse_input, pulse_notice
-from conversation import UNMATCHED_CLARIFICATION, assist, clear_reply, is_ambiguous_short_reply
+from conversation import TEXT_LIMIT, UNMATCHED_CLARIFICATION, assist, clear_reply, is_ambiguous_short_reply
 from listen_feedback import (DISPLAY_WORD_LIMIT, HISTORY_LIMIT, IRONIC_WORDING, STYLE_GUIDANCE, TONE_LABELS,
                              ListenSettings, display_word_count, request_feedback)
-from talk_sessions import MESSAGE_LIMIT
 from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
 
 
@@ -197,12 +196,6 @@ class TalkBox:
                 self.bridge, self.token = None, None
                 raise
 
-    def set_voice(self, token, voice):
-        with self.lock:
-            if not self.bridge or self.token != token:
-                raise ValueError("Pair the BOX-3 with this view first.")
-            self.voice = voice
-
     def configure_listen(self, token, *, preference=None, enabled=None, endpoint=None, model=None, api_key=""):
         with self.lock:
             if not self.bridge or self.token != token:
@@ -302,9 +295,7 @@ class TalkBox:
                                   "motion_status": sensors.get("motion_status"),
                                   "draft_busy": draft_busy,
                                   "dismissed": self.checkin.dismissed or now < self.checkin.cooldown_until}
-            if pulse_event == "button":
-                self.live_notice = "button"
-            elif invitation == "sound":
+            if invitation == "sound":
                 self.live_notice = "sound"
             elif invitation == "general" and pulse_event == "pulse":
                 self.live_notice = pulse_event
@@ -535,7 +526,7 @@ class TalkBox:
                         raise ValueError("Clip too short or incomplete. Record again or type on the Mac.")
                     raise ValueError("No words recognized. Try again or type on the Mac.")
                 mode = "clarify" if event["mode"] == "clarify" else "express"
-                context = prior[:MESSAGE_LIMIT] if mode == "clarify" else ""
+                context = prior[:TEXT_LIMIT] if mode == "clarify" else ""
                 if mode == "express" and self.transcript_limit is not None:
                     text = source.strip()
                     if len(text) > self.transcript_limit:
@@ -549,13 +540,13 @@ class TalkBox:
                 source, mode = incoming, "clarify"
             else:
                 return
-            result = assist(mode, source[:MESSAGE_LIMIT], context)
+            result = assist(mode, source[:TEXT_LIMIT], context)
             draft = result["draft"]
             explanation = result["explanation"]
             if listen:
                 self.finish_listen(bridge, token, source, result, signal, context, capture_id, cancelled, deadline)
                 return
-            if len(draft) > MESSAGE_LIMIT:
+            if len(draft) > TEXT_LIMIT:
                 draft = result["source"] if mode == "express" else ""
             status = "Review the draft before sharing." if draft else "Read the words on your screen."
             self.finish_draft(bridge, token, draft, result["source"], status, explanation=explanation,

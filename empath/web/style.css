@@ -211,20 +211,11 @@ dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
 .comparison .metrics { margin: 4px 0 0; }
 .clip-controls .card-actions { margin-top: 8px; }
 #text-interpretation { color: var(--ink); font-weight: 650; }
-.pulse-device { margin-bottom: 8px; }
-.pulse-device .input-label { flex-wrap: wrap; }
-.pulse-device .input-label select { max-width: min(100%, 220px); text-overflow: ellipsis; }
-.pulse #pulse-status { margin-block: 8px; }
-.pulse .error { margin-block: 8px; }
-#pulse-graph { display: block; width: 100%; height: 96px; margin-block: 12px; }
 .pulse-help { margin-top: 12px; }
-.workspace { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); align-items: start; gap: 16px; padding-bottom: 24px; }
-.express-checkin { margin-block: 0 16px; border: 1px solid var(--border); }
 .checkin-actions { margin-top: 8px; }
 
 .study-shell { padding-bottom: 40px; }
-.study-card, .study-links { max-width: 760px; }
-.study-links { margin-top: 24px; }
+.study-card { max-width: 760px; }
 .study-card > .empty { margin-top: 8px; }
 .study-form { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; margin-top: 16px; }
 .study-form input[type="text"], .study-form input[type="file"], .study-form select { max-width: 100%; }
@@ -233,23 +224,9 @@ dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
 .study-form .optional { color: var(--muted); font-size: .875rem; font-weight: 400; }
 .study-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .study-form legend { font-weight: 700; padding: 0; }
-.study-answers { display: grid; gap: 4px; padding-block: 8px; }
-.study-answers label { display: flex; align-items: baseline; min-height: 44px; gap: 8px; padding: 8px 0; }
-.study-answers input { accent-color: var(--green); }
-.study-context { background: var(--wash); padding: 12px; margin-block: 12px; border-radius: var(--control-radius); color: var(--green-dark); }
-.study-context p + p { margin-top: 4px; }
-.trial-transcript { font-size: 1.5rem; line-height: 1.4; overflow-wrap: anywhere; }
-#trial-tone, #trial-suggestion, #study-summary { margin-top: 8px; }
-#helpfulness-row { margin-top: 0; }
-.express-phrases { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 16px 8px; }
-.phrase-button { text-align: left; overflow-wrap: anywhere; }
-#draft, #guidance { width: 100%; }
-.express-partner .card-actions, .saved-list { margin-top: 12px; }
-.saved-list { display: grid; gap: 8px; }
 #shared-message { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 720px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   :root { --panel-inset: 16px; }
   .shell { width: calc(100% - 32px); }
   .heading { margin-block: 24px 16px; }

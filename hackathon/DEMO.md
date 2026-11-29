@@ -9,7 +9,7 @@ The teacher says “Let’s wrap up soon.” The student uses **Listen** to ask 
 | Presenter | Narrate the scene, watch the clock and introduce the live or recorded evidence. |
 | Student role, played by an adult | Open the private check-in, select a symbol, choose when to share and respond after the caregiver acts. |
 | Caregiver role, played by an adult | Share the activity, record what they observed, read the child’s confirmed words, then offer an accommodation and follow up. |
-| Demo operator | Set up the USB sensor and projector, keep the companion link private and switch to the fallback if needed. The presenter can also do this. |
+| Demo operator | Set up the USB sensor and projector, keep the caregiver link private and switch to the fallback if needed. The presenter can also do this. |
 
 1. Start the local server with `make empath`. Open **Quick Words** and the offline slide deck on the demo Mac. If demonstrating **Record my words**, grant Chrome access and verify the cached model starts offline. Rehearse with the turtle’s BOX‑3 or the browser choice board. [Quick Words](http://127.0.0.1:8765/communicate) · [Setup](../README.md#run-the-demo)
 2. Connect the turtle’s USB data cable. The PulseSensor’s signal goes to G9 on the BOX‑3 Bread dock. [Wiring](../firmware/box3_conversation/README.md) · [Plush turtle plan](../hardware/plush-turtle/README.md)

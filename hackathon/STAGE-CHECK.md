@@ -6,7 +6,7 @@ Run this from the EMpath directory on the demo Mac after starting the local app 
 python3 scripts/empath-stage.py
 ```
 
-The checker requests the loaded-model status and the local child and caregiver pages. It lists USB candidates through the app and checks the stage files, including the offline slides, demo video and paper board. It uses a loopback connection and leaves the microphone, USB port, browser windows and printer untouched. A listed USB port still needs the correct board, cable and fingertip contact at the venue. Run `make empath-verify-care MANUAL=1` for a scripted browser exchange and follow the operator steps for the live rehearsal.
+The checker requests the loaded-model status and the local child and caregiver pages. It lists USB candidates through the app and checks the stage files, including the offline slides, demo video and paper board. It uses a loopback connection and leaves the microphone, USB port, browser windows and printer untouched. A listed USB port still needs the correct board, cable and fingertip contact at the venue. Run `make empath-verify-care` for a scripted browser exchange and follow the operator steps for the live rehearsal.
 
 | Setup | Command |
 | --- | --- |

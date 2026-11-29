@@ -5,7 +5,7 @@
 #include <Wire.h>
 #include <initializer_list>
 
-// The SPI setup matches the BOX-3 panel bring-up used by box3_pulse_check.
+// The BOX-3 panel uses four-wire SPI.
 constexpr uint8_t lcdDc = 4;
 constexpr uint8_t lcdCs = 5;
 constexpr uint8_t lcdMosi = 6;

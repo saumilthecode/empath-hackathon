@@ -1,6 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
-import time
 import unittest
 from unittest.mock import patch
 
@@ -99,10 +98,10 @@ class PulseSignalTests(unittest.TestCase):
         reader.update_estimate(75, "stable", 0)
         self.assertTrue(reader.set_baseline())
         reader.update_estimate(100, "stable", 1)
-        reader.update_estimate(100, "stable", 7)
-        reader.set_support("button")
+        reader.update_estimate(100, "stable", 8)
+        self.assertEqual(reader.support_reason, "baseline")
         reader.samples.append(1500)
-        reader.window.append((7, 1500))
+        reader.window.append((8, 1500))
         reader.reset_care_calibration()
         self.assertFalse(reader.set_baseline())
         self.assertIsNone(reader.pulse_bpm)
@@ -111,41 +110,17 @@ class PulseSignalTests(unittest.TestCase):
         self.assertFalse(reader.samples)
         self.assertFalse(reader.window)
         self.assertIsNone(reader.support_reason)
-        reader.update_estimate(100, "stable", 8)
-        reader.update_estimate(100, "stable", 15)
+        reader.update_estimate(100, "stable", 9)
+        reader.update_estimate(100, "stable", 16)
         self.assertIsNone(reader.support_reason)
         self.assertTrue(reader.set_baseline())
-        reader.update_estimate(125, "stable", 16)
-        reader.update_estimate(125, "stable", 23)
+        reader.update_estimate(125, "stable", 17)
+        reader.update_estimate(125, "stable", 24)
         self.assertEqual(reader.support_reason, "baseline")
         reader.clear_private_invitation()
         self.assertIsNone(reader.support_reason)
         self.assertEqual(reader.baseline_bpm, 100)
         self.assertEqual(reader.pulse_bpm, 125)
-
-
-class FakePulsePort:
-    port = "fixture"
-
-    def __init__(self, reader, chunks, *, elapsed_per_read=0):
-        self.reader = reader
-        self.chunks = iter(chunks)
-        self.elapsed_per_read = elapsed_per_read
-        self.clock = 0
-
-    def reset_input_buffer(self):
-        pass
-
-    def write(self, command):
-        pass
-
-    def read_until(self, *, size):
-        self.clock += self.elapsed_per_read
-        chunk = next(self.chunks, None)
-        if chunk is None:
-            self.reader.stop_requested.set()
-            return b""
-        return chunk
 
 
 class PulseRecordTests(unittest.TestCase):
@@ -188,8 +163,7 @@ class PulseRecordTests(unittest.TestCase):
 
     def test_reset_drops_an_in_flight_estimate_without_waiting_on_it(self):
         reader = PulseReader()
-        reader.last_poll = time.monotonic()
-        port = FakePulsePort(reader, (b"EMPATH EMBAND 1\n", b"1500\n"))
+        connection = object()
         started, finish = Event(), Event()
 
         def delayed_estimate(_):
@@ -199,7 +173,7 @@ class PulseRecordTests(unittest.TestCase):
             return 75, "stable"
 
         with patch("pulse.estimate_pulse", side_effect=delayed_estimate), ThreadPoolExecutor(max_workers=2) as workers:
-            stream = workers.submit(reader.stream, port)
+            stream = workers.submit(reader.feed_box, connection, "turtle", 1000, [(0, 1500)])
             try:
                 self.assertTrue(started.wait(timeout=2))
                 workers.submit(reader.reset_care_calibration).result(timeout=1)
@@ -210,26 +184,6 @@ class PulseRecordTests(unittest.TestCase):
         self.assertIsNone(reader.pulse_bpm)
         self.assertFalse(reader.set_baseline())
         self.assertFalse(reader.window)
-
-    def test_fragments_are_joined_and_overlong_record_is_discarded(self):
-        reader = PulseReader()
-        reader.last_poll = time.monotonic()
-        port = FakePulsePort(reader, (b"EMPATH EM", b"", b"BAND 1\n", b"15", b"", b"00\r\n",
-                                      b"x" * 64, b"123\n", b"1870\n", b"BUTTON ", b"PRESS\n"))
-        reader.stream(port)
-        self.assertEqual(reader.state, "streaming")
-        self.assertEqual(list(reader.samples), [1500, 1870])
-        self.assertEqual(reader.support_reason, "button")
-        reader.clear_private_invitation()
-        self.assertIsNone(reader.support_reason)
-
-    def test_unterminated_samples_do_not_keep_a_dead_stream_alive(self):
-        reader = PulseReader()
-        port = FakePulsePort(reader, [b"EMPATH EMBAND 1\n"] + [b"12"] * 16, elapsed_per_read=0.5)
-        with patch("pulse.time.monotonic", side_effect=lambda: port.clock):
-            with self.assertRaisesRegex(RuntimeError, "stopped sending pulse samples"):
-                reader.stream(port)
-        self.assertEqual(list(reader.samples), [])
 
 
 if __name__ == "__main__":

@@ -910,7 +910,6 @@ async function init() {
           micAvailable = pulseAvailable && !!navigator.mediaDevices?.getUserMedia &&
             !!window.AudioContext && !!window.AudioWorkletNode;
           field("bench-link").hidden = !pulseAvailable;
-          for (const link of document.querySelectorAll("[data-full]")) link.hidden = !pulseAvailable;
           renderChild();
           if (field("operator-tools").open && pulseAvailable && !connection) void mutation("status");
           if (pulseAvailable && location.hash === "#turtle-pulse" && document.activeElement === document.body) {

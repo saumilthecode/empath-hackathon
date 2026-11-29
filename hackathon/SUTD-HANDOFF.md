@@ -15,7 +15,7 @@ For setup, use **Operator tools → Connect the turtle’s BOX-3 → Find USB po
 
 The wearer uses the turtle’s touchscreen, microphone and speaker once it is paired. Keep the Mac running for transcription, check-ins and generated speech. Turtle Listen records a deliberate clip for richer acoustic analysis and optional AI feedback. Browser Listen uses live captions and local cue rules. Quick Words works as a browser fallback, and **Pulse check-ins** opens its optional controls.
 
-The current build runs on the BOX‑3 turtle and local Mac. The demo Mac is serving the live build on [port 8785](http://127.0.0.1:8785/communicate). Planned interface targets include smartphones, smartwatches, other assistive toys and dedicated AAC devices.
+The current build runs on the BOX‑3 turtle and local Mac. Planned interface targets include smartphones, smartwatches, other assistive toys and dedicated AAC devices.
 
 ## What changed
 
@@ -27,7 +27,7 @@ The current build runs on the BOX‑3 turtle and local Mac. The demo Mac is serv
 
 | Check | Result |
 | --- | --- |
-| Python and firmware | 106 Python tests passed. The GT911 and TT21100 native fixtures each matched 16 screen references. The BOX-3 is running the previously verified native USB firmware. |
+| Python and firmware | The GT911 and TT21100 native fixtures each matched 16 screen references. The bench check used the native USB firmware. |
 | Browser | Chrome and WebKit completed the manual exchange. Chrome also passed the communication-only run. Checks covered 320 px with enlarged text, keyboard use, private drafts, explicit sharing, replies and revocation. Chrome ran local caption and clarification with scripted microphone audio. The preceding shared browser design had zero axe findings for its six checked states. |
 | Listen comparison | Nine cases used fixed transcripts across four evidence configurations. Acoustics changed zero of 18 matched local meaning and question outputs. In one optional GPT‑6.2 Sol run with masked ratings, context scored 16/18 for clarification and context plus acoustics scored 11/18. [Scores and examples](LISTEN-ABLATION.md) |
 | Live EMsense | The paired BOX-3 supplied live mic and movement readings. G9 delivered all 360 raw samples in the latest display window. Without steady contact, the reading stayed in adjust state with BPM and baseline blank. |
@@ -35,12 +35,10 @@ The current build runs on the BOX‑3 turtle and local Mac. The demo Mac is serv
 
 The existing check-in decision thresholds were transferred from the previous stage build to device units. A comparison matched the previous policy across 173,720 engineering test inputs. This verifies continuity of the decision logic. Participant usefulness and the mounted turtle remain open. [Bench evidence](EVIDENCE.md) · [Pilot protocol](EVALUATION.md)
 
-The demo Mac has the browser screenshots under `.build/empath-product-ui/before` and `.build/empath-product-ui/after`. The two embedded captures under `.build/empath-final-check` match on every reference screen.
-
 To reproduce the software and stage file checks
 
 ```sh
-python3 empath/evaluate_listen.py --model .build/hackathon/offline-runtime/cache/whisper/tiny.en.pt \
+python3 empath/evaluate_listen.py --model "$HOME/.cache/whisper/tiny.en.pt" \
   --out .build/empath-listen-ablation/local.json
 make empath-verify-care
 python3 scripts/empath-stage.py --files-only
@@ -62,6 +60,6 @@ On 29 November, the BOX-3 paired to the cleaned build over USB. A tester confirm
 - [ ] Show the live room sound and movement values. Verify **Not now**, a manual check-in, caregiver reply and wearer feedback.
 - [ ] Run the five-minute talk on the venue projector. End the private sharing session, play the offline MP4 and confirm that the paper board is legible.
 
-The bench pass above used the physical BOX-3. The venue checks cover mounted use, recovery beside a spare board and the actual display. The rollback commit before the live-only pass is `3418a6cc903b58308df5431c5c2803209f856853`. The known-good stage fallback is the communication-only command with the local PDF, MP4 and paper board.
+The bench pass above used the physical BOX-3. The venue checks cover mounted use, recovery beside a spare board and the actual display. The local rollback point before repository cleanup is `5bf258a579c6926e5a439a5002ece233832605b6`. The known-good stage fallback is the communication-only command with the local PDF, MP4 and paper board.
 
 The BOX‑3 reports a mean change across successive acceleration samples about once per second. The host displays that value directly in mg. For the current rule, 14 mg marks higher movement. [Firmware sampling](../firmware/box3_conversation/box3_conversation.ino) · [Check-in rules](../empath/turtle_checkin.py)

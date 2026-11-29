@@ -1,6 +1,6 @@
 # EMpath plush turtle
 
-The 44 cm IKEA BLÅVINGAD turtle holds the complete ESP32-S3-BOX-3 in its original case. The child uses the touchscreen. Audio uses the BOX-3’s built-in microphone and speaker. Its built-in accelerometer reads the movement of the case. The caregiver uses a separate browser window on the Mac. A USB-C data cable supplies power and connects the turtle to the Mac. The optional joystick stays on the bench as an alternate browser input. [IKEA turtle](https://www.ikea.com/sg/en/p/blavingad-soft-toy-turtle-green-30522102/) · [Espressif hardware overview](https://docs.espressif.com/projects/esp-board-manager/en/latest/references/boards/esp32_s3_box_3.html)
+The 44 cm IKEA BLÅVINGAD turtle is the intended mount for the complete ESP32-S3-BOX-3 in its original case. The wearer uses the touchscreen, microphone and speaker. The built-in accelerometer tracks movement of the case. The caregiver uses a separate browser window on the Mac. A USB-C data cable supplies power and connects the turtle to the Mac. [IKEA turtle](https://www.ikea.com/sg/en/p/blavingad-soft-toy-turtle-green-30522102/) · [Espressif hardware overview](https://docs.espressif.com/projects/esp-board-manager/en/latest/references/boards/esp32_s3_box_3.html)
 
 ## Fit before cutting
 

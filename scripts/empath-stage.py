@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check EMpath's localhost pages, sensor listing and stage files without changing state."""
+"""Check EMpath's localhost pages, USB listing and stage files without changing state."""
 
 import argparse
 from contextlib import closing
@@ -11,7 +11,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-from zipfile import BadZipFile, ZipFile
 
 
 HOST = "127.0.0.1"
@@ -19,13 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUTES = {
     "/": ("text/html", None),
     "/communicate": ("text/html", b'data-care-role="child"'),
-    "/conversation": ("text/html", b'id="conversation-title"'),
     "/caregiver": ("text/html", b'data-care-role="caregiver"'),
     "/pilot": ("text/html", b"Paired adult pilot"),
     "/pilot.js": ("text/javascript", None),
     "/style.css": ("text/css", b"Atkinson Next"),
     "/care.css": ("text/css", b".choice-board"),
-    "/conversation.css": ("text/css", None),
     "/care.js": ("text/javascript", None),
     "/care-options.json": ("application/json", None),
     "/care-font/atkinson-next-latin.woff2": ("font/woff2", b"wOF2"),
@@ -33,10 +30,8 @@ ROUTES = {
 }
 DECK = "hackathon/empath-pitch-offline.pdf"
 VIDEO = "hackathon/empath-demo-backup.mp4"
-PLATE = "hardware/hw502-case/hw502-cradle-p1s.3mf"
 PAPER = "hackathon/emexpress-paper-board.pdf"
 PILOT_CARDS = "hackathon/empath-pilot-cards.pdf"
-HARDWARE_CARD = "hackathon/empath-hardware-card.pdf"
 
 
 @dataclass(frozen=True)
@@ -102,7 +97,7 @@ def check_app(port, mode):
         except (OSError, HTTPException, ValueError) as error:
             route_failures.append(Check(route, str(error), "FAIL"))
     if not route_failures:
-        pages = "Quick Words, caregiver, pilot and conversation" if communication_only else "Listen, Quick Words, caregiver, pilot and conversation"
+        pages = "Quick Words, caregiver and pilot" if communication_only else "Listen, Quick Words, caregiver and pilot"
         results.append(Check("Demo pages", f"{pages} pages serve their local scripts and choices."))
     return results + route_failures
 
@@ -181,24 +176,6 @@ def check_video(path):
     return Check("Backup video", f"{duration:.1f} s, {width} × {height}, {video.get('codec_name', 'unknown codec')}.")
 
 
-def check_plate(path):
-    with ZipFile(path) as plate:
-        if plate.testzip() is not None:
-            raise ValueError("a corrupted archive member was found")
-        if not plate.read("3D/3dmodel.model"):
-            raise ValueError("the model is empty")
-        settings = json.loads(plate.read("Metadata/project_settings.config"))
-        profile = settings.get("printer_settings_id")
-        toolpath = plate.read("Metadata/plate_1.gcode")
-        checksum = plate.read("Metadata/plate_1.gcode.md5").strip().lower()
-        actual = hashlib.md5(toolpath, usedforsecurity=False).hexdigest().encode("ascii")
-        if not toolpath or actual != checksum:
-            raise ValueError("the sliced toolpath does not match its embedded checksum")
-        if not isinstance(profile, str) or not profile:
-            raise ValueError("no printer profile recorded")
-    return Check("Sliced cradle", f"3MF model and toolpath checksum verified. Profile: {profile}.")
-
-
 def check_manifest(root):
     manifest = root / "SHA256SUMS.txt"
     if not manifest.exists():
@@ -209,7 +186,7 @@ def check_manifest(root):
             if line:
                 digest, filename = line.split("  ", 1)
                 entries[filename] = digest
-        for filename in (DECK, VIDEO, PLATE, PAPER, PILOT_CARDS, HARDWARE_CARD):
+        for filename in (DECK, VIDEO, PAPER, PILOT_CARDS):
             digest = hashlib.sha256((root / filename).read_bytes()).hexdigest()
             if entries.get(filename) != digest:
                 raise ValueError(f"checksum mismatch for {filename}")
@@ -224,13 +201,11 @@ def check_files(root):
         (DECK, "Offline slides", lambda path: check_pdf(path, "Offline slides", range(1, 11))),
         (PAPER, "Paper choice board", lambda path: check_pdf(path, "Paper choice board", (1,))),
         (PILOT_CARDS, "Pilot role cards", lambda path: check_pdf(path, "Pilot role cards", (3,))),
-        (HARDWARE_CARD, "EMband bench card", lambda path: check_pdf(path, "EMband bench card", (1,))),
         (VIDEO, "Backup video", check_video),
-        (PLATE, "Sliced cradle", check_plate),
     ):
         try:
             results.append(probe(root / relative))
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, BadZipFile, subprocess.TimeoutExpired) as error:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as error:
             results.append(Check(label, f"{relative}: {error}", "FAIL"))
     return results + check_manifest(root)
 

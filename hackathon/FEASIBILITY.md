@@ -1,6 +1,6 @@
 # EMpath feasibility evidence
 
-Both the plain-text baseline and EMpath completed the same scripted exchange. In EMpath, the participant saw the original beside an editable question, shared the edited words with a link to the original, and acknowledged the partner’s answer on that message. A plain-text conversation also worked when the participant quoted and composed these turns manually.
+The current MVP combines intentional Listen with a private, sensor-informed check-in and a wearer-controlled caregiver exchange. Either person can ask for clarification or offer a different way to continue. [Classroom demo](DEMO.md)
 
 ## What familiar tools already support
 
@@ -11,34 +11,19 @@ Both the plain-text baseline and EMpath completed the same scripted exchange. In
 | TD Snap | Core First supports symbols and the Text page set supports text. The Message Window lets people compose and speak a message. QuickFires include a Repairs category. The manual also documents touch, switch scanning and eye gaze. [Page sets and access methods](https://www.tobiidynavox.com/pages/td-snap) · [Message Window, p. 23](https://download.mytobiidynavox.com/Snap/documents/TD_Snap_UsersManual_en-US.pdf#page=23) · [QuickFires, p. 28](https://download.mytobiidynavox.com/Snap/documents/TD_Snap_UsersManual_en-US.pdf#page=28) · [Access Method, pp. 112–113](https://download.mytobiidynavox.com/Snap/documents/TD_Snap_UsersManual_en-US.pdf#page=112) |
 | COMPA | In remote meetings, the research prototype combines live captions, contextual phrase starters and a partner view. Its authors studied five conversations that each included an AAC user and a partner. EMpath is testing a local classroom workflow with a private invitation and feedback after an accommodation. [COMPA study, CHI 2024](https://www.cs.cmu.edu/~jbigham/pubs/pdfs/2024/compa.pdf) |
 
-Public documentation was checked on 28 November 2026. The hands-on test below used the same browser and session code for both workflows so it could isolate what the assistance changes. Apple and TD Snap features above are documentation checks. People can keep using the communication tools they already prefer.
+The external product descriptions reflect documentation checked on 28 November 2026. The table describes individual functions people may already use.
 
-## Repeat the comparison
+## What the prototype supports
 
-Use two independent browser views in one room for each run. Use the [runbook](CONVERSATION.md) to open them. Text and symbols are enough. Start a fresh room between workflows.
+| Setup | Available workflow |
+| --- | --- |
+| Paired BOX-3 and Mac | The wearer records a Listen clip and can use the transcript, tentative tone or suggested question. A sustained change in live signals can offer a private check-in. Quick Words speaks a chosen phrase, and a separate confirmation shares it to the caregiver view. |
+| Browser fallback | The wearer opens Quick Words directly or starts a manual check-in. A confirmed share, caregiver reply and wearer feedback work in separate windows even in communication-only mode. The full browser app also has a separate live-caption pipeline. |
+| Offline paper fallback | The wearer can point to the same eight choices during an interruption. [Paper choice board](emexpress-paper-board.pdf) |
 
-1. In the partner view, type `Let's wrap up soon.`, choose **Use my words**, then **Share**. In the participant view, check the exact incoming words.
-2. **Plain text.** In **Help me say it**, copy the original into a quote and add `How soon?`. Choose **Use my words** and edit that question to `How many minutes do I have?`. Check that the partner has seen neither question before **Share**. Share the draft with the quote. If reproducing this in a chat with inline replies, its Reply action can carry the original instead of a manually pasted quote.
-3. **EMpath.** On the same original in a fresh room, choose **Make this clearer** and **Suggest a question**. Read the exact original beside the suggestion, `Should I stop now, or is there time to finish this part?`. Edit it to `How many minutes do I have?`. Check the partner view before **Share**. Share and check the linked quote in the partner view.
-4. In each run, the partner types and shares `You have two minutes.`. In the plain-text run, the participant quotes that answer, types `I got it.`, reviews it, and shares the acknowledgement. In the assisted run, choose **I got it** on the answer. Read the acknowledgement in the partner view.
+Run the same exchange with and without the paired BOX-3 to compare the steps the hardware changes. The automated checks exercise the browser exchange and consent boundaries. The hands-on results cover USB, speaker playback, microphone capture and live G9 on the bench. Mounted fit and participant usefulness remain open. [Verification record](EVIDENCE.md) · [Comparison plan](EVALUATION.md)
 
-## Observed
-
-| Check | Plain-text workflow | EMpath workflow |
-| --- | --- | --- |
-| Where the question came from | The participant supplied and edited the question. | The participant edited the suggested wording. The partner still supplied the answer. |
-| How the original travelled | The quote was included in the text of the question. | The exact source appeared in private review and travelled with the shared question as a linked quote. |
-| Before sharing | The edited question stayed in the participant’s view. | The edited question stayed in the participant’s view. |
-| What confirmed the answer | The partner received a separate message containing the quoted answer and the typed acknowledgement. | The partner saw a confirmation on the exact answer. |
-| Sends after the opening line | Three sends of authored text. | Two sends of authored text and one dedicated confirmation. |
-
-Both runs passed in isolated Chrome contexts with the project’s browser UI, language helper and session logic. The test routed fixtures and local code in-process, without a running web listener, active room access or actual external requests. Both runs had zero unexpected requests and browser script errors. The send count describes these two scripts. It measures neither the time nor effort a person would need, and many messaging apps already support inline replies or reactions.
-
-The plain-text route needs no suggestion and lets people write exactly what they want from the start. EMpath supplies a starting question, links the source and attaches the acknowledgement to its message. Reviewing suggestions takes time, and the proposed words can miss what matters. The participant decides what to send and the partner supplies the meaning. Two scripted runs cannot establish preference, lower effort, or better communication outcomes.
-
-## Separate-device local pairing
-
-The team ran the host on the Mac’s Wi-Fi IP and joined through the decoded QR in an isolated browser set to a 390-pixel viewport on the same Mac. The test checked link revocation and reuse, private editing, the linked quote, one response lost on purpose and retried without a duplicate, acknowledgement, refresh, and room end. One warm automated join took 48 ms on that Mac. A physical phone join and Wi-Fi performance in the venue remain unverified.
+The turtle and Mac are the implemented devices. Smartphones, smartwatches, other assistive toys and dedicated AAC devices are candidate interfaces for the same transcriber, choice and session logic. The [stage handoff](SUTD-HANDOFF.md) lists the current setup and recovery steps.
 
 ## Off-script wording
 

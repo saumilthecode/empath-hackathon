@@ -1,11 +1,9 @@
-"""Connect the BOX-3's existing review and share controls to EMexpress."""
+"""Connect BOX-3 Listen, Quick Words and pulse to the caregiver session."""
 
 from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH
 
 
 def pulse_notice(pulse):
-    if pulse.get("support_reason") == "button":
-        return "button"
     if pulse.get("support_reason") == "baseline" and pulse.get("state") == "streaming" and pulse.get("quality") == "stable":
         return "pulse"
     return None
@@ -14,7 +12,6 @@ def pulse_notice(pulse):
 NOTICE_TEXT = {
     "sound": "The room got louder.",
     "pulse": "Your pulse changed.",
-    "button": "What would help?",
 }
 
 
@@ -42,9 +39,7 @@ def sense_diagnostics(decision, notice, pulse, *, enabled, context):
     action = "general" if notice else "waiting"
     model = "Pulse baseline gate" if enabled else "Manual check-in"
     reason = "Manual check-in is available."
-    if notice == "button":
-        reason = "The wearer requested a check-in."
-    elif notice:
+    if notice:
         reason = "A usable pulse estimate stayed above the resting baseline."
     elif enabled:
         reason = "Waiting for a sustained pulse rise above a usable resting baseline."
@@ -65,8 +60,6 @@ def sense_diagnostics(decision, notice, pulse, *, enabled, context):
             reason = "Higher room sound prompted a private offer of quieter words."
         elif notice == "pulse":
             reason = "A sustained pulse rise prompted a general private check-in."
-        elif notice == "button":
-            reason = "The wearer requested a check-in."
         elif decision.get("draft_busy"):
             reason = "A private draft is open. Automatic check-ins are paused."
         elif sound_status == "paused":

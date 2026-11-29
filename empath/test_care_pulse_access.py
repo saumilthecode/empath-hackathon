@@ -74,13 +74,7 @@ class CarePulseAccessTest(unittest.TestCase):
         self.assertNotIn("pulse_reading", stranger)
         self.assertIsNone(stranger["pulse_notice"])
         self.assertNotIn("pulse_bpm", self.request("/api/pulse")[1])
-        with patch.object(self.pulse, "start") as start, patch.object(self.pulse, "stop") as stop:
-            self.assertEqual(self.care(self.second, "pulse-baseline")[0], 400)
-            self.assertEqual(self.request("/api/pulse/connect", {"port": "/dev/cu.fixture"})[0], 409)
-            self.assertEqual(self.request("/api/pulse/disconnect", {})[0], 409)
-            self.assertEqual(self.request("/api/pulse/baseline", {})[0], 409)
-            start.assert_not_called()
-            stop.assert_not_called()
+        self.assertEqual(self.care(self.second, "pulse-baseline")[0], 400)
         self.assertEqual(self.care(self.first, "pulse-source", source="replay")[0], 404)
         self.assertEqual(self.care(self.first, "rehearsal-scene", scene="classroom")[0], 404)
 

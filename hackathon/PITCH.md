@@ -83,7 +83,7 @@ The caregiver view shows the current activity, any cue the caregiver entered, an
 In a paired adult pilot, counterbalance the order of two communication tasks. Ask whether the caregiver understood the intended need and chose an appropriate action. Also record time to confirmed understanding and the participant’s sense of control. A separate check-in pilot measures whether the invitation was welcome. The current automated checks and scripted rehearsal show the system works through the demo steps. Work with children would require its own consent, assent and accessibility process.
 
 **Which hardware is on the table?**  
-The turtle’s ESP32‑S3‑BOX‑3 supplies the touchscreen, microphone and speaker. A PulseSensor.com optical sensor connects to G9 on its Bread dock. One data cable links the BOX‑3 to the Mac. The spare DevKit is available for the optional joystick.
+The turtle’s ESP32‑S3‑BOX‑3 supplies the touchscreen, microphone, speaker and motion readings. A PulseSensor.com optical sensor connects to G9 on its Bread dock. One data cable links the BOX‑3 to the Mac.
 
 **How could this work on other devices?**
 

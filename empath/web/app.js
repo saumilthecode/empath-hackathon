@@ -6,6 +6,16 @@ const microphone = field("input");
 const status = field("status");
 const error = field("error");
 const turns = field("turns");
+const pause = field("pulse-support");
+const pauseNotice = field("pulse-notice");
+
+pause.addEventListener("click", () => {
+  pauseNotice.hidden = false;
+});
+field("pulse-dismiss").addEventListener("click", () => {
+  pauseNotice.hidden = true;
+  pause.focus();
+});
 
 const sampleRate = 16_000;
 const history = [];
@@ -19,11 +29,6 @@ let captureRevision = 0;
 function updateStatus() {
   listen.disabled = starting;
   listen.dataset.active = Boolean(recording);
-  const handlingAudio = String(Boolean(recording || starting || pending));
-  if (listen.dataset.handlingAudio !== handlingAudio) {
-    listen.dataset.handlingAudio = handlingAudio;
-    listen.dispatchEvent(new Event("listenactivitychange"));
-  }
   field("listen-label").textContent = recording ? "Stop listening" : "Start listening";
   microphone.disabled = Boolean(recording) || starting;
   field("clear").disabled = !captionCount() || Boolean(recording) || starting || pending > 0;

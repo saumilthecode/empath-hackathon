@@ -1,4 +1,4 @@
-"""Exercise the EMpath demo in Chrome with scripted speech and optional physical pulse."""
+"""Exercise the EMpath demo in Chrome with scripted speech."""
 
 import argparse
 from contextlib import contextmanager
@@ -68,16 +68,6 @@ def open_disclosure(page, selector):
         details.locator(":scope > summary").click()
 
 
-def start_conversation(page, usb):
-    open_disclosure(page, "#listen-operator")
-    page.get_by_label("Sensor device").select_option(usb)
-    page.get_by_role("button", name="Connect", exact=True).click()
-    expect(page.get_by_role("button", name="Disconnect", exact=True)).to_be_visible(timeout=9000)
-    expect(page.locator("#pulse-graph")).to_be_visible()
-    page.wait_for_function("fetch('/api/pulse').then(r => r.json()).then(v => v.samples.length > 30)")
-    expect(page.locator("#pulse-adc")).to_contain_text("Raw ADC")
-
-
 def verify_captions(page):
     page.get_by_role("button", name="Start listening").click()
     expect(page.locator("#pulse-notice")).to_be_hidden()
@@ -128,23 +118,14 @@ def verify_browser(url, audio, args, folder):
         context.on("page", lambda page: page.on("pageerror", lambda error: errors.append(str(error))))
         page = context.new_page()
         page.goto(url)
-        if args.usb:
-            start_conversation(page, args.usb)
-            print("Live USB pulse records received from the connected device.", flush=True)
-        else:
-            labels = page.request.get(url + "/api/pulse/devices").json()["devices"]
-            assert all(device["path"].startswith("/dev/") for device in labels), labels
         verify_captions(page)
         verify_quick_words_link(context, page, url)
-        if args.usb:
-            page.get_by_role("button", name="Disconnect", exact=True).click()
-            expect(page.locator("#pulse-graph")).to_be_hidden()
         expect(page.locator("#pulse-notice")).to_be_hidden()
         page.get_by_role("button", name="Request a pause").click()
         expect(page.locator("#pulse-notice")).to_contain_text("Pause whenever you're ready.")
         page.get_by_role("button", name="Dismiss").click()
         expect(page.locator("#pulse-notice")).to_be_hidden()
-        for route in ("/", "/communicate", "/conversation", "/pilot", "/study"):
+        for route in ("/", "/communicate", "/pilot"):
             mobile = context.new_page()
             mobile.set_viewport_size({"width": 320, "height": 760})
             mobile.goto(url + route, wait_until="networkidle")
@@ -160,10 +141,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server-python", required=True, help="Python environment with EMpath requirements")
     parser.add_argument("--chrome", default=CHROME)
-    parser.add_argument("--usb", help="Physical serial device. Omit for a check without a sensor.")
     parser.add_argument("--artifacts", default=".build/empath-verify")
     args = parser.parse_args()
-    folder = Path(args.artifacts).resolve() / ("usb" if args.usb else "no-sensor")
+    folder = Path(args.artifacts).resolve() / "no-sensor"
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temporary:
         audio = scripted_speech(Path(temporary))

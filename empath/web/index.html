@@ -8,7 +8,6 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
-  <script type="module" src="/pulse-ui.js"></script>
 </head>
 <body>
   <header class="masthead">
@@ -61,7 +60,7 @@
         <button id="pulse-support" class="secondary-button" type="button">Request a pause</button>
       </div>
       <div id="pulse-notice" class="clarification" hidden>
-        <p id="pulse-notice-text" role="status"></p>
+        <p id="pulse-notice-text" role="status">Pause whenever you're ready.</p>
         <div class="card-actions checkin-actions">
           <a class="secondary-button" href="/communicate" target="_blank" rel="noopener noreferrer">Open Quick Words</a>
           <button id="pulse-dismiss" class="quiet" type="button">Dismiss</button>
@@ -81,8 +80,6 @@
       <summary>Operator tools</summary>
       <div class="operator-links">
         <a href="/communicate#operator">Turtle setup and check-in diagnostics</a>
-        <a href="/conversation">Conversation</a>
-        <a href="/study">Listener study</a>
         <a href="/pilot">Paired adult pilot</a>
       </div>
       <div id="operator-analysis" hidden>
@@ -108,25 +105,6 @@
           <button type="button" id="save-clip" class="secondary-button" disabled>Save WAV</button>
         </div>
       </details>
-      <section class="pulse comparison" aria-labelledby="pulse-title">
-        <div class="card-header"><h2 id="pulse-title">Separate pulse reader</h2><button class="secondary-button" id="pulse-button" type="button" disabled>Connect</button></div>
-        <p class="hint">Use turtle setup for a sensor on the BOX-3 Bread dock.</p>
-        <div class="card-actions pulse-device" id="pulse-device-tools">
-          <label class="input-label" for="pulse-device">Sensor device <select id="pulse-device"><option value="">Auto-detect USB</option></select></label>
-          <button id="pulse-scan" class="quiet" type="button">Find Bluetooth</button>
-        </div>
-        <p id="pulse-status" class="empty" role="status">Sensor disconnected</p>
-        <p id="pulse-error" class="error" role="alert" hidden></p>
-        <p id="pulse-adc" class="hint" hidden></p>
-        <canvas id="pulse-graph" aria-hidden="true" hidden></canvas>
-        <div id="pulse-detail" hidden>
-          <dl class="metrics">
-            <div><dt>Estimated pulse</dt><dd id="pulse-value">Waiting for a steady signal</dd></div>
-            <div><dt>Personal baseline</dt><dd id="pulse-baseline">Unset</dd></div>
-          </dl>
-          <div class="card-actions"><button id="pulse-calibrate" class="secondary-button" type="button" disabled>Set baseline</button></div>
-        </div>
-      </section>
     </details>
   </main>
 </body>
