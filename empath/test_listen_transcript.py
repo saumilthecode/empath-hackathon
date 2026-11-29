@@ -66,7 +66,8 @@ class ListenTranscriptTest(unittest.TestCase):
         with patch("talk_box.request_feedback", return_value=None) as provider:
             self.audio(1, "That's great.", features)
             self.assertEqual(provider.call_args.kwargs["features"], features)
-            self.assertEqual(self.box.draft["text"], "Does that work for you?")
+            self.assertEqual(self.box.draft["text"], "")
+            self.assertIn("delivery leaves the intent open", self.box.draft["feedback"])
 
             self.pair_box(listen_mode="context-first")
             self.audio(1, "That's great.", features)
@@ -86,7 +87,7 @@ class ListenTranscriptTest(unittest.TestCase):
     def test_local_listen_keeps_clear_questions_and_requests_read_only(self):
         self.box.configure_listen(self.box.token, enabled=False)
         for capture_id, phrase in enumerate(("How many minutes do I have?", "Could you close the door?",
-                                             "Would you like a break?"), start=1):
+                                             "Would you like a break?", "The projector is on."), start=1):
             with self.subTest(phrase=phrase):
                 self.audio(capture_id, phrase, {"pitch_span": 1.2, "words_per_second": 1.8})
                 self.assertEqual(self.box.draft["source"], phrase)

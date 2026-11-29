@@ -1,4 +1,4 @@
-"""Exercise the EMpath demo in Chrome with scripted speech and either pulse source."""
+"""Exercise the EMpath demo in Chrome with scripted speech and optional physical pulse."""
 
 import argparse
 from contextlib import contextmanager
@@ -34,10 +34,9 @@ def scripted_speech(folder):
 
 
 @contextmanager
-def demo_server(python, source, folder, *, communication_only=False):
-    entry = "server.py" if source else "rehearsal.py"
+def demo_server(python, folder, *, communication_only=False):
     log = folder / "server.log"
-    command = [python, ROOT / entry, "--port", "0"]
+    command = [python, ROOT / "server.py", "--port", "0"]
     if communication_only:
         command = [python, "-E", "-S", ROOT / "server.py", "--port", "0", "--communication-only"]
     with log.open("w") as output:
@@ -71,28 +70,21 @@ def open_disclosure(page, selector):
 
 def start_conversation(page, usb):
     open_disclosure(page, "#listen-operator")
-    if usb:
-        page.get_by_label("Sensor device").select_option(usb)
+    page.get_by_label("Sensor device").select_option(usb)
     page.get_by_role("button", name="Connect", exact=True).click()
     expect(page.get_by_role("button", name="Disconnect", exact=True)).to_be_visible(timeout=9000)
     expect(page.locator("#pulse-graph")).to_be_visible()
     page.wait_for_function("fetch('/api/pulse').then(r => r.json()).then(v => v.samples.length > 30)")
-    if not usb:
-        expect(page.locator("#pulse-status")).to_have_text("Synthetic pulse replay")
-        expect(page.locator("#pulse-value")).to_have_text(re.compile(r"(?:6[8-9]|7[0-2]) bpm"), timeout=16000)
-        page.get_by_role("button", name="Set baseline").click()
-        expect(page.locator("#pulse-baseline")).to_have_text("70 bpm")
-        return time.perf_counter()
+    expect(page.locator("#pulse-adc")).to_contain_text("Raw ADC")
 
 
-def verify_captions(page, automatic_checkin):
+def verify_captions(page):
     page.get_by_role("button", name="Start listening").click()
-    if automatic_checkin:
-        expect(page.locator("#pulse-notice")).to_be_hidden()
-        page.get_by_role("button", name="Request a pause").click()
-        expect(page.locator("#pulse-notice")).to_contain_text("Pause whenever you're ready.")
-        page.get_by_role("button", name="Dismiss").click()
-        expect(page.locator("#pulse-notice")).to_be_hidden()
+    expect(page.locator("#pulse-notice")).to_be_hidden()
+    page.get_by_role("button", name="Request a pause").click()
+    expect(page.locator("#pulse-notice")).to_contain_text("Pause whenever you're ready.")
+    page.get_by_role("button", name="Dismiss").click()
+    expect(page.locator("#pulse-notice")).to_be_hidden()
     captions = page.get_by_role("log").locator("article")
     expect(captions.nth(0)).to_contain_text(re.compile("demo.*crash", re.I), timeout=18000)
     expect(captions.nth(1)).to_contain_text(re.compile("that.s great|that is great", re.I), timeout=18000)
@@ -110,11 +102,8 @@ def verify_captions(page, automatic_checkin):
     print("Caption delays in ms:", [cue["caption_delay_ms"] for cue in report["captions"]], flush=True)
 
 
-def verify_quick_words_link(context, page, url, usb):
-    if usb:
-        page.get_by_role("button", name="Request a pause").click()
-    else:
-        expect(page.locator("#pulse-notice")).to_contain_text("The rehearsal signal stayed above baseline", timeout=30000)
+def verify_quick_words_link(context, page, url):
+    page.get_by_role("button", name="Request a pause").click()
     with context.expect_page() as opened:
         page.get_by_role("link", name="Open Quick Words").click()
     wearer = opened.value
@@ -124,6 +113,7 @@ def verify_quick_words_link(context, page, url, usb):
     expect(wearer.locator("#selection")).to_have_text("Too loud")
     expect(wearer.get_by_role("button", name="Share my message")).to_be_disabled()
     wearer.close()
+    page.get_by_role("button", name="Dismiss").click()
     print("Listen check-in opened a private Quick Words draft.", flush=True)
 
 
@@ -138,16 +128,17 @@ def verify_browser(url, audio, args, folder):
         context.on("page", lambda page: page.on("pageerror", lambda error: errors.append(str(error))))
         page = context.new_page()
         page.goto(url)
-        calibrated = start_conversation(page, args.usb)
-        if calibrated:
-            expect(page.locator("#pulse-notice")).to_be_visible(timeout=30000)
-            print(f"Automatic invitation appeared {time.perf_counter() - calibrated:.1f}s after calibration.", flush=True)
-        else:
+        if args.usb:
+            start_conversation(page, args.usb)
             print("Live USB pulse records received from the connected device.", flush=True)
-        verify_captions(page, bool(calibrated))
-        verify_quick_words_link(context, page, url, args.usb)
-        page.get_by_role("button", name="Disconnect", exact=True).click()
-        expect(page.locator("#pulse-graph")).to_be_hidden()
+        else:
+            labels = page.request.get(url + "/api/pulse/devices").json()["devices"]
+            assert all(device["path"].startswith("/dev/") for device in labels), labels
+        verify_captions(page)
+        verify_quick_words_link(context, page, url)
+        if args.usb:
+            page.get_by_role("button", name="Disconnect", exact=True).click()
+            expect(page.locator("#pulse-graph")).to_be_hidden()
         expect(page.locator("#pulse-notice")).to_be_hidden()
         page.get_by_role("button", name="Request a pause").click()
         expect(page.locator("#pulse-notice")).to_contain_text("Pause whenever you're ready.")
@@ -169,14 +160,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server-python", required=True, help="Python environment with EMpath requirements")
     parser.add_argument("--chrome", default=CHROME)
-    parser.add_argument("--usb", help="Physical serial device. Omit for the labeled synthetic pulse rehearsal.")
+    parser.add_argument("--usb", help="Physical serial device. Omit for a check without a sensor.")
     parser.add_argument("--artifacts", default=".build/empath-verify")
     args = parser.parse_args()
-    folder = Path(args.artifacts).resolve() / ("usb" if args.usb else "rehearsal")
+    folder = Path(args.artifacts).resolve() / ("usb" if args.usb else "no-sensor")
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temporary:
         audio = scripted_speech(Path(temporary))
-        with demo_server(args.server_python, args.usb, folder) as url:
+        with demo_server(args.server_python, folder) as url:
             verify_browser(url, audio, args, folder)
 
 

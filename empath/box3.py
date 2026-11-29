@@ -226,7 +226,7 @@ class BoxBridge:
                 if connection.room_status and now - connection.room_status[0] < 2:
                     room["status"] = connection.room_status[1]
                 else:
-                    room.update(sound=None, sound_delta_db=None, status="stale" if connection.room_status else "waiting")
+                    room.update(sound_dbfs=None, sound_delta_db=None, status="stale" if connection.room_status else "waiting")
             return {
                 "connected": attached and connection.device is not None,
                 "ready": attached and connection.ready.is_set(),

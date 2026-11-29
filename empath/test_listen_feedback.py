@@ -105,7 +105,10 @@ class ListenFeedbackTest(unittest.TestCase):
         self.assertEqual(accepted.tone, "sarcastic")
         neutral = feedback_payload({**reply, "question": "Why are you being sarcastic?"},
                                    transcript=line, context=("The project was deleted.",))
-        self.assertEqual(neutral.question, "What did you mean by that?")
+        self.assertEqual(neutral.question, "")
+        no_question = feedback_payload({**reply, "question": None}, transcript=line,
+                                       context=("The project was deleted.",))
+        self.assertEqual(no_question.question, "")
         self.assertIsNone(feedback_payload({**reply, "tone": "warm", "tone_quote": "welcome"}, transcript=line))
 
     def test_mocked_provider_checks_tone_evidence_across_contexts(self):

@@ -82,7 +82,7 @@ def check_app(port, mode):
                 raise ValueError("no loaded model reported")
             description = f"Loaded model {model}."
     except (OSError, HTTPException, ValueError) as error:
-        commands = {"wired": "make empath", "manual": "make empath-communication", "rehearsal": "make empath-rehearsal"}
+        commands = {"wired": "make empath", "manual": "make empath-communication"}
         command = commands[mode]
         return [Check("Local app", f"{error}. Start it with {command}, then rerun.", "FAIL")]
 
@@ -121,12 +121,8 @@ def check_sensor(port, mode, expected_port):
         return Check("Sensor", f"Could not read the device listing. {error}", "FAIL")
 
     paths = {device["path"]: device.get("label") for device in devices}
-    if mode == "rehearsal":
-        label = paths.get("synthetic")
-        if not isinstance(label, str) or "synthetic" not in label.casefold():
-            return Check("Rehearsal sensor", "Use the labeled source from make empath-rehearsal.", "FAIL")
-        return Check("Rehearsal sensor", f"{label} is listed. Connect it in the browser to rehearse.")
-
+    if any(not path.startswith("/dev/") for path in paths):
+        return Check("Wired sensor", "The app listed a source outside physical USB.", "FAIL")
     usb_ports = sorted(path for path in paths if path.startswith("/dev/"))
     if expected_port and expected_port not in usb_ports:
         available = ", ".join(usb_ports) if usb_ports else "none"
@@ -241,8 +237,8 @@ def check_files(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("wired", "manual", "rehearsal"), default="wired")
-    parser.add_argument("--port", type=int, help="Local server port (8765, or 8766 for rehearsal).")
+    parser.add_argument("--mode", choices=("wired", "manual"), default="wired")
+    parser.add_argument("--port", type=int, help="Local server port (default 8765).")
     parser.add_argument("--usb", metavar="PATH", help="Expected USB port, e.g. /dev/cu.usbmodem1101.")
     parser.add_argument("--files-only", action="store_true", help="Check the offline assets without contacting the app.")
     parser.add_argument("--root", type=Path, default=ROOT, help="Project or extracted EMpath directory for the asset checks.")
@@ -254,7 +250,7 @@ def main():
 
     results = []
     if not args.files_only:
-        port = args.port or (8766 if args.mode == "rehearsal" else 8765)
+        port = args.port or 8765
         app_results = check_app(port, args.mode)
         results.extend(app_results)
         if app_results[0].status == "PASS":

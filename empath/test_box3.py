@@ -103,14 +103,15 @@ class CareBoxTest(unittest.TestCase):
 
     def test_same_words_have_different_private_delivery_evidence(self):
         original = "Yeah, that's great."
-        for pitch, pace, expected in ((1.2, 1.6, "Does that work for you?"),
-                                      (6.8, 3.2, "Could you say that another way?")):
+        for pitch, pace, expected in ((1.2, 1.6, "The words express approval. The delivery leaves the intent open."),
+                                      (6.8, 3.2, "The words express approval.")):
             self.box.transcribe.return_value = (original, {"delivery": {
                 "pitch_span": pitch, "words_per_second": pace,
             }})
             self.event("audio", mode="clarify", pcm=b"test")
             self.assertEqual(self.box.draft["source"], original)
-            self.assertEqual(self.box.draft["text"], expected)
+            self.assertEqual(self.box.draft["text"], "")
+            self.assertEqual(self.box.draft["feedback"], expected)
             self.assertIn(f"{pitch:g} semitones", self.box.draft["explanation"])
             self.assertTrue(self.bridge.send_state.call_args.args[0]["listen_review"])
             self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
@@ -170,7 +171,7 @@ class CareBoxTest(unittest.TestCase):
     def test_box_prompts_on_live_sound_without_a_pulse_or_browser_poll(self):
         self.bridge.snapshot.return_value = {
             "ready": True, "hardware": {"motion": True, "room_monitor": True, "quick_words": True},
-            "motion_mg": 2, "room": {"sound": 90, "sound_delta_db": 7.5, "status": "live", "calibrated": True},
+            "motion_mg": 2, "room": {"sound_dbfs": -42.5, "sound_delta_db": 7.5, "status": "live", "calibrated": True},
         }
         with patch("talk_box.monotonic", return_value=100):
             self.event("ready")
@@ -206,13 +207,13 @@ class TurtlePolicyTest(unittest.TestCase):
         for status, calibrated, motion in (("paused", True, 2), ("muted", True, 2),
                                             ("stale", True, 2), ("live", False, 2), ("live", True, None)):
             with self.subTest(status=status, calibrated=calibrated, motion=motion):
-                room = {"status": status, "calibrated": calibrated, "sound": 100}
+                room = {"status": status, "calibrated": calibrated}
                 decision = live_checkin(raised=True, motion_mg=motion, room=room, playing=False)
                 self.assertEqual((decision["action"], decision["profile"], decision["quick_words"]),
                                  ("waiting", None, DEFAULT_QUICK_WORDS))
 
     def test_context_changes_priority_and_play_does_not_raise_an_invitation(self):
-        quiet = {"status": "live", "calibrated": True, "sound": 6, "sound_delta_db": 0.5}
+        quiet = {"status": "live", "calibrated": True, "sound_dbfs": -49.5, "sound_delta_db": 0.5}
         ordinary = live_checkin(raised=False, motion_mg=2, room=quiet, playing=False)
         urged = live_checkin(raised=True, motion_mg=2, room=quiet, playing=False)
         play = live_checkin(raised=True, motion_mg=45, room=quiet, playing=True)
@@ -351,7 +352,7 @@ class BoxBridgeTest(unittest.TestCase):
         self.bridge.stop()
         self.assertFalse(self.pulse.snapshot()["box_available"])
 
-    def test_live_sensors_drive_replay_at_the_same_pulse(self):
+    def test_live_sensor_records_drive_checkin_at_the_same_pulse(self):
         def sample(level, movement, *, playing=False):
             self.write_box({"event": "motion", "activity_mg": movement})
             self.write_box({"event": "room", "dbfs_x10": level})
@@ -370,6 +371,7 @@ class BoxBridgeTest(unittest.TestCase):
         for _ in range(3):
             classroom = sample(-350, 1)
         self.assertEqual(classroom["action"], "sound")
+        self.assertEqual(classroom["sound_dbfs"], -35)
         for _ in range(3):
             playtime = sample(-500, 35, playing=True)
         self.assertEqual(playtime["action"], "none")
@@ -380,7 +382,7 @@ class BoxBridgeTest(unittest.TestCase):
         self.queue.get(timeout=2)
         room = self.bridge.snapshot()["room"]
         self.assertEqual(room["status"], "muted")
-        self.assertIsNone(room["sound"])
+        self.assertIsNone(room["sound_dbfs"])
         self.assertTrue(self.bridge.set_room_monitor(False))
         self.assertIsNone(self.bridge.snapshot()["room"])
 

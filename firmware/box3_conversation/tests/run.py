@@ -18,7 +18,7 @@ HEIGHT = 240
 REFERENCES = HERE / "screenshots.sha256"
 FRAMES = {
     "home-disconnected", "home", "listen-recording", "listen-processing", "listen-review", "listen-transcript",
-    "listen-delivery-bottom", "listen-long-question", "pulse-live", "pulse-adjust-contact", "pulse-replay",
+    "listen-delivery-bottom", "listen-long-question", "pulse-live", "pulse-adjust-contact", "pulse-waiting",
     "check-in", "quick-words", "all-words-first", "all-words-last", "quick-words-fixed",
 }
 

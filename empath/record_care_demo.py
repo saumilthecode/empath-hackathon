@@ -117,7 +117,7 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         folder = Path(temporary)
-        with demo_server(args.server_python, True, folder, communication_only=True) as url:
+        with demo_server(args.server_python, folder, communication_only=True) as url:
             capture(url, folder)
         assemble(folder, output)
 

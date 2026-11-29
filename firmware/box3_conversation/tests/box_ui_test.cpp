@@ -247,12 +247,7 @@ int main(int argc, char** argv) {
   tick();
   assert(screenTextBetween(55, 142) == "Waiting for pulse samples");
   assert(pulseBpm == 0 && pulseBaseline == 0);
-  pulse["source"] = "Synthetic replay";
-  pulse["bpm"] = 98;
-  pulse["baseline_bpm"] = 70;
-  deliver(pulse);
-  assert(pulseSource == "Synthetic replay" && pulseBpm == 98 && pulseBaseline == 70);
-  snapshot(directory, "pulse-replay");
+  snapshot(directory, "pulse-waiting");
   tap(Action::Home);
   assert(view == View::Home);
 

@@ -20,10 +20,10 @@ The primary stage hardware is the ESP32-S3-BOX-3 with a PulseSensor on **G9 of t
 Unplug USB before wiring. On the tested analog PulseSensor, connect grey `S` to Bread `G9`, purple `+` to `3V3`, and blue `−` to `GND`. Verify the labels on the module in hand. Secure the wires so the fingertip can rest lightly on the exposed optical face.
 
 1. Pair the BOX‑3 from **Connect the turtle’s BOX-3** in Quick Words. Confirm that **Live G9 sensor** appears in **Pulse** after enabling private pulse check-ins. Let the fingertip signal settle before choosing **Set resting baseline**.
-2. Check a fresh **Listen** clip and play a **Quick words** phrase. Repeat with the board in the plush pocket. If the mounted sound or sensor contact is unreliable, use the bare BOX‑3 for hands-on checks and the browser’s **Request a check-in** for the demo. Use the labeled **Synthetic replay** when demonstrating a reproducible pulse rise.
+2. Check a fresh **Listen** clip and play a **Quick words** phrase. Repeat with the board in the plush pocket. If the mounted sound or sensor contact is unreliable, use the bare BOX‑3 for hands-on checks and the browser’s **Request a check-in** for the demo.
 3. Complete the two-port USB change with the same demo tab open. Repeat with a spare ESP32 plugged in. Confirm the BOX‑3 resumes Listen, Quick Words and the fresh live G9 waveform. [Physical acceptance steps](../hardware/plush-turtle/README.md#usb-recovery-and-mounted-pulse-checks) · [Stage runbook](DEMO.md)
 
-A previous bare BOX‑3 check produced a steady estimate through G9. The later paired run confirmed waveform transport and a round trip between live and replay. Stable contact after mounting, fit, audio and the physical two-port recovery still need hands-on checks. [Verification evidence](EVIDENCE.md)
+A previous bare BOX‑3 check produced a steady estimate through G9. The paired bench run confirmed waveform transport, contact loss and recovery on a different USB port. Stable contact after mounting, fit and mounted audio still need hands-on checks. [Verification evidence](EVIDENCE.md)
 
 ## Separate EMband bench
 
@@ -53,7 +53,7 @@ The firmware also supports a normally open pushbutton from `GPIO6` to `GND`. It 
 1. Connect the known cable to the DevKit-C’s native USB port. Close any serial monitor before selecting the device in EMpath. Hardware enumeration for the last successful test was `/dev/cu.usbmodem1101`. The path can change after reconnecting.
 2. Connect EMband in the app. For a caregiver session, choose **Enable pulse check-ins** in the student view before measuring a baseline. Have an adult teammate rest a fingertip lightly across both optical parts and keep still until the waveform repeats and the estimate settles, typically 10–15 seconds with a steady signal. Set the personal baseline on the bench page. Check that lifting the finger makes the app stop reporting a stable pulse.
 3. Reposition the sensor in the room’s lighting and repeat if the waveform is noisy. Avoid a bright light shining directly on the optics. Stabilize the cable if slight movement changes the trace.
-4. Test a software manual check-in with the sensor disconnected. If USB fails onstage, switch to the manual check-in. Use the separate, labeled synthetic rehearsal when showing a reproducible automatic invitation. [Demo runbook](DEMO.md)
+4. Test a software manual check-in with the sensor disconnected. If USB fails onstage, switch to the manual check-in. [Demo runbook](DEMO.md)
 5. For the automated check in a separate browser, disconnect the sensor in any other app tab first. Run `make empath-verify USB=/dev/cu.usbmodem1101`, substituting the current device if needed. The command opens the physical board and checks receipt of samples. Human fit and usable signal are checked on the table.
 
 The DevKit caregiver rehearsal received live USB pulse records and completed the sharing, accommodation and feedback exchange. A separate run passed without the sensor. The P1S project was sliced and reopened offline. The optional GPIO button has a software path into the learner's private prompt when their board is attached. The physical button still needs a bench check. A new opt-in attachment clears the previous estimate and asks for a fresh baseline when the sensor changes hands. [Verification evidence](EVIDENCE.md)

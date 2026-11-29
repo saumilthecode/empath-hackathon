@@ -6,7 +6,7 @@ Pair from **Operator tools → Connect the turtle’s BOX-3** in the Mac’s Qui
 
 Sensing starts with the paired turtle. The device shows a single short highlight when an invitation opens the board. **Not now** dismisses it. Four prioritized words can change with the context each time the board opens. **Use fixed order** in **All words** keeps the short board fixed until the device restarts or the user chooses **Use suggestions**.
 
-Choose **Enable pulse check-ins** in Quick Words, then open **Operator tools → Pulse setup and calibration** to see the source and waveform. Hold a fingertip lightly on the optical face and choose **Set resting baseline** when the estimate settles. The rehearsal server can switch to **Use pulse replay** and return to **Use live G9 pulse** from the same panel.
+Choose **Enable pulse check-ins** in Quick Words, then open **Operator tools → Pulse setup and calibration** to see the source and waveform. Hold a fingertip lightly on the optical face and choose **Set resting baseline** when the estimate settles. The panel shows live ADC counts and the waveform before a steady estimate is available.
 
 ## Build and upload
 

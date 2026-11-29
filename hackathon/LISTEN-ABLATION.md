@@ -98,7 +98,7 @@ Use a separate Mac server to rehearse the opt-in settings.
 
 ```sh
 EMPATH_LISTEN_INFERENCE=context-first EMPATH_LISTEN_PITCH=praat EMPATH_LLM_ENABLED=0 \
-  python3 empath/rehearsal.py --port 8768
+  python3 empath/server.py --port 8768
 ```
 
 The two settings can be tried independently. The stage defaults are `EMPATH_LISTEN_INFERENCE=acoustic-enhanced` and `EMPATH_LISTEN_PITCH=legacy`. Use those values or unset both variables to restore the prior behavior. The stage checkout reference is `0739f5efd35e6102cc8f2d9d755fb5f6b84ae0cf`. The candidate passed serial loopback with real Whisper, a local test provider and local fallback. Physical testing of the opt-in configuration remains open.

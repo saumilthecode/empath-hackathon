@@ -1,3 +1,8 @@
+export function describePulseSamples(samples) {
+  if (!samples.length) return "";
+  return `Raw ADC ${samples.at(-1)} · window ${Math.min(...samples)}–${Math.max(...samples)}`;
+}
+
 export function drawPulseWaveform(graph, samples, { faint = false, capacity = 360 } = {}) {
   const width = graph.clientWidth;
   const height = graph.clientHeight;

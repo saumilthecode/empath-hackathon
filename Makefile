@@ -11,7 +11,7 @@ COMPANION_PORT ?= 8791
 
 EMPATH_PYTHON ?= $(shell command -v python3)
 
-.PHONY: check empath empath-communication empath-rehearsal empath-verify empath-verify-care empath-record-care emband emband-ble empath-conversation box3-conversation joystick-navigation joystick-check
+.PHONY: check empath empath-communication empath-verify empath-verify-care empath-record-care emband emband-ble empath-conversation box3-conversation joystick-navigation joystick-check
 
 check:
 	PYTHONDONTWRITEBYTECODE=1 '$(EMPATH_PYTHON)' -m unittest discover -s empath -p 'test_*.py'
@@ -24,9 +24,6 @@ empath-communication:
 
 empath-conversation:
 	PYTHONDONTWRITEBYTECODE=1 '$(EMPATH_PYTHON)' empath/server.py --port '$(CONVERSATION_PORT)' --model '$(CONVERSATION_MODEL)' $(if $(COMMUNICATION_ONLY),--communication-only) $(if $(COMPANION_BIND),--companion-bind '$(COMPANION_BIND)' --companion-port '$(COMPANION_PORT)')
-
-empath-rehearsal:
-	PYTHONDONTWRITEBYTECODE=1 python3 empath/rehearsal.py
 
 empath-verify:
 	uv run --isolated --with playwright==1.65.2 python3 empath/verify.py --server-python '$(EMPATH_PYTHON)' $(if $(USB),--usb '$(USB)')

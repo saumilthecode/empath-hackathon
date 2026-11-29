@@ -7,7 +7,7 @@ The runner compiles the turtle sketch with the installed Adafruit GFX renderer a
 - Home renders in its paired and disconnected states.
 - Listen reaches recording and processing. A canceled result stays out of the next review.
 - The first question fits on the landing screen. Swiping reveals every transcript line and the optional tone suggestion, and stops at the upper and lower bounds.
-- The Pulse screen shows live G9, clears the BPM when contact needs attention or samples stop, and labels synthetic replay.
+- The Pulse screen labels live G9 and clears the BPM when contact needs attention or samples stop.
 - A green check-in can be dismissed. A context update during a held touch preserves the selected Quick Words tile. Fixed ordering survives a context change and reopening the board. Both All Words pages fit the screen, including the long **Somewhere quiet** label.
 
 The PNGs are written under `.build/box3-ui/gt911` and `.build/box3-ui/tt21100`. `screenshots.sha256` stores hashes of the uncompressed RGB pixels. For an intended visual change, inspect the generated frames before running `python3 firmware/box3_conversation/tests/run.py --update-snapshots`.

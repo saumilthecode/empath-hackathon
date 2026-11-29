@@ -1,13 +1,10 @@
-"""Private check-in rehearsal using a fitted decision tree."""
+"""Private check-ins from current turtle readings."""
 
 from collections import deque
-import json
-from pathlib import Path
 from statistics import median
 from time import monotonic
 
 
-DEMO_BASELINE_BPM = 70
 QUICK_SPEECH = {
     "too_loud": "It's too loud for me.",
     "break": "I need a break.",
@@ -28,40 +25,10 @@ QUICK_WORDS = {
     "general": ("break", "space", "water", "okay"),
     "play": ("water", "break", "help", "okay"),
 }
-SCENES = {
-    "classroom": {"movement": 18, "sound": 85, "playing": 0, "noisy": 1},
-    "play": {"movement": 88, "sound": 43, "playing": 1, "noisy": 0},
-    "quiet": {"movement": 12, "sound": 26, "playing": 0, "noisy": 0},
-}
-TREE = json.loads(Path(__file__).with_name("turtle-checkin-tree.json").read_text(encoding="utf-8"))
-SOUND_POINTS_PER_DB = 12
-MOTION_POINTS_PER_MG = 4
-
-
-def predict_profile(*, raised, movement, sound, playing, noisy=False):
-    features = [int(raised), movement if movement is not None else -1,
-                sound if sound is not None else -1, int(playing), int(noisy)]
-    result = TREE
-    while isinstance(result, list):
-        feature, threshold, left, right = result
-        result = left if features[feature] <= threshold else right
-    return result
-
-
-def rehearsal_checkin(scene, *, raised):
-    observation = SCENES[scene]
-    return {**model_decision(raised=raised, **observation), "source": "Synthetic replay", "scene": scene}
-
-
-def model_decision(*, raised, movement, sound, playing, noisy):
-    profile = None
-    action = "waiting"
-    if movement is not None and sound is not None:
-        profile = predict_profile(raised=raised, movement=movement, sound=sound, playing=playing, noisy=noisy)
-        action = profile if profile in ("sound", "general") else "none"
-    return {"movement": movement, "sound": sound, "playing": bool(playing), "noisy": bool(noisy),
-            "action": action, "profile": profile, "pulse_raised": raised,
-            "quick_words": QUICK_WORDS.get(profile, DEFAULT_QUICK_WORDS)}
+# These are the existing prototype thresholds expressed in device units.
+SOUND_RISE_DB = 6.5
+PULSE_SOUND_RISE_DB = 5.3
+ACTIVE_MOTION_MG = 14
 
 
 class RoomSound:
@@ -85,20 +52,35 @@ class RoomSound:
         self.recent.append(dbfs)
 
     def snapshot(self):
-        current = median(self.recent) if self.recent else None
-        if current is None or self.baseline is None:
-            return {"sound": None, "sound_delta_db": None, "calibrated": self.baseline is not None,
-                    "baseline_dbfs": self.baseline}
-        increase = round(current - self.baseline, 1)
-        return {"sound": max(0, min(100, round(increase * SOUND_POINTS_PER_DB))),
-                "sound_delta_db": increase, "calibrated": True, "baseline_dbfs": self.baseline}
+        current = self.recent[-1] if self.recent else None
+        increase = None
+        if self.recent and self.baseline is not None:
+            increase = round(median(self.recent) - self.baseline, 1)
+        return {"sound_dbfs": current, "sound_delta_db": increase,
+                "calibrated": self.baseline is not None, "baseline_dbfs": self.baseline}
 
 
 def live_checkin(*, raised, motion_mg, room, playing, noisy=False):
-    movement = min(100, motion_mg * MOTION_POINTS_PER_MG) if motion_mg is not None else None
-    sound = room["sound"] if room.get("calibrated") and room.get("status") == "live" else None
-    return {**room, **model_decision(raised=raised, movement=movement, sound=sound, playing=playing, noisy=noisy),
-            "motion_mg": motion_mg}
+    increase = room.get("sound_delta_db") if room.get("calibrated") and room.get("status") == "live" else None
+    profile = None
+    if motion_mg is not None and increase is not None:
+        active = motion_mg >= ACTIVE_MOTION_MG
+        if increase >= SOUND_RISE_DB:
+            profile = "sound"
+        elif raised:
+            if active and playing:
+                profile = "play"
+            elif not active and increase >= PULSE_SOUND_RISE_DB:
+                profile = "sound"
+            else:
+                profile = "general"
+        elif playing and (not noisy or active):
+            profile = "play"
+        else:
+            profile = "noisy_activity" if noisy else "none"
+    action = "waiting" if profile is None else profile if profile in ("sound", "general") else "none"
+    return {**room, "action": action, "profile": profile, "pulse_raised": raised, "playing": bool(playing),
+            "quick_words": QUICK_WORDS.get(profile, DEFAULT_QUICK_WORDS), "motion_mg": motion_mg}
 
 
 class PrivateCheckIn:

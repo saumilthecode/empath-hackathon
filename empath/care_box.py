@@ -7,14 +7,13 @@ def pulse_notice(pulse):
     if pulse.get("support_reason") == "button":
         return "button"
     if pulse.get("support_reason") == "baseline" and pulse.get("state") == "streaming" and pulse.get("quality") == "stable":
-        return "rehearsal" if pulse.get("simulated") else "pulse"
+        return "pulse"
     return None
 
 
 NOTICE_TEXT = {
     "sound": "The room got louder.",
     "pulse": "Your pulse changed.",
-    "rehearsal": "The replayed pulse changed.",
     "button": "What would help?",
 }
 
@@ -23,7 +22,7 @@ def pulse_input(pulse, enabled):
     if not enabled or not pulse or pulse.get("state") != "streaming":
         status = (pulse or {}).get("state", "unavailable") if enabled else "off"
         return {"source": "unavailable", "status": status, "bpm": None, "baseline_bpm": None}
-    return {"source": "replay" if pulse.get("simulated") else "live",
+    return {"source": "live",
             "status": "stale" if pulse.get("stale") else pulse["quality"],
             "bpm": pulse.get("pulse_bpm"), "baseline_bpm": pulse.get("baseline_bpm")}
 
@@ -34,8 +33,8 @@ def sense_diagnostics(decision, notice, pulse, *, enabled, context):
         context = decision.get("activity", context)
     inputs = {
         "pulse": pulse_input(pulse, enabled),
-        "sound": {"source": "unavailable", "status": "unavailable", "score": None, "delta_db": None, "baseline_dbfs": None},
-        "motion": {"source": "unavailable", "status": "unavailable", "score": None, "mg": None},
+        "sound": {"source": "unavailable", "status": "unavailable", "dbfs": None, "delta_db": None, "baseline_dbfs": None},
+        "motion": {"source": "unavailable", "status": "unavailable", "mg": None},
         "activity": {"source": "manual" if context != "unknown" else "unavailable",
                      "status": "shared" if context != "unknown" else "unknown", "value": context},
     }
@@ -53,23 +52,18 @@ def sense_diagnostics(decision, notice, pulse, *, enabled, context):
     if decision:
         if enabled and pulse and "pulse_input" in decision:
             inputs["pulse"] = decision["pulse_input"]
-        model = "Decision tree trained on synthetic examples"
+        model = "Live check-in rules"
         action, words = decision["action"], decision["quick_words"]
-        preset = decision.get("source") == "Synthetic replay"
-        source = "replay" if preset else "live"
-        sound_status = "preset" if preset else decision.get("status", "waiting")
+        sound_status = decision.get("status", "waiting")
         if sound_status == "live" and not decision.get("calibrated"):
             sound_status = "calibrating"
-        inputs["sound"].update(source=source, status=sound_status, score=decision["sound"],
+        inputs["sound"].update(source="live", status=sound_status, dbfs=decision.get("sound_dbfs"),
                                delta_db=decision.get("sound_delta_db"), baseline_dbfs=decision.get("baseline_dbfs"))
-        motion_status = decision.get("motion_status") or ("fresh" if decision["movement"] is not None else "waiting")
-        inputs["motion"].update(source=source, status="preset" if preset else motion_status, score=decision["movement"],
-                                mg=decision.get("motion_mg"))
-        if preset:
-            inputs["activity"] = {"source": "replay", "status": "preset", "value": decision["scene"]}
-        if notice == "sound" or (notice in ("rehearsal", "pulse") and action == "sound"):
+        motion_status = decision.get("motion_status") or ("fresh" if decision["motion_mg"] is not None else "waiting")
+        inputs["motion"].update(source="live", status=motion_status, mg=decision["motion_mg"])
+        if notice == "sound" or (notice == "pulse" and action == "sound"):
             reason = "Higher room sound prompted a private offer of quieter words."
-        elif notice in ("rehearsal", "pulse"):
+        elif notice == "pulse":
             reason = "A sustained pulse rise prompted a general private check-in."
         elif notice == "button":
             reason = "The wearer requested a check-in."
@@ -78,11 +72,11 @@ def sense_diagnostics(decision, notice, pulse, *, enabled, context):
         elif sound_status == "paused":
             reason = "Automatic check-ins pause while the turtle handles audio."
         elif action == "waiting":
-            reason = "The tree needs fresh movement and calibrated room sound."
+            reason = "Waiting for fresh movement and calibrated room sound."
         elif action == "none" and decision["profile"] == "play" and decision["playing"] and decision["pulse_raised"]:
             reason = "No automatic invitation during active play."
         elif action == "none":
-            reason = "The decision tree did not recommend an automatic invitation."
+            reason = "The readings are within the check-in rules."
         elif decision.get("dismissed"):
             reason = "The wearer dismissed this episode or its cooldown is still active."
         else:

@@ -1,4 +1,4 @@
-import { drawPulseWaveform } from "/pulse-waveform.js";
+import { describePulseSamples, drawPulseWaveform } from "/pulse-waveform.js";
 
 const connectButton = document.getElementById("pulse-button");
 const pulseStatus = document.getElementById("pulse-status");
@@ -17,6 +17,7 @@ const notice = document.getElementById("pulse-notice");
 const noticeText = document.getElementById("pulse-notice-text");
 const dismiss = document.getElementById("pulse-dismiss");
 const graph = document.getElementById("pulse-graph");
+const adc = document.getElementById("pulse-adc");
 const stateLabels = {
   idle: "Sensor disconnected",
   connecting: "Connecting to sensor…",
@@ -80,14 +81,13 @@ function render() {
   const integrated = Boolean(reading.box_integrated);
   const pairing = reading.state === "connecting" && device.value.startsWith("ble:");
   const recent = reading.samples.slice(-80);
-  const pinned = streaming && !reading.simulated && recent.length === 80 &&
+  const pinned = streaming && recent.length === 80 &&
     (recent.every(sample => sample === 4095) || recent.every(sample => sample === 0));
-  const flat = streaming && !reading.simulated && reading.samples.length === 360 &&
+  const flat = streaming && reading.samples.length === 360 &&
     Math.max(...reading.samples) - Math.min(...reading.samples) < 8 && reading.quality === "adjust";
   const message = reserved ? "Pulse check-ins are active in another Quick Words tab." :
-    streaming ? (reading.simulated ? "Synthetic pulse replay" : `Live pulse from ${reading.source}`) :
+    streaming ? `Live pulse from ${reading.source}` :
     pairing ? "Connecting over Bluetooth. Enter the pairing code if macOS asks." :
-    reading.simulated && reading.state === "idle" ? "Synthetic pulse ready to connect" :
     reading.error || stateLabels[reading.state];
   if (message !== pulseStatus.textContent) pulseStatus.textContent = message;
   connectButton.hidden = integrated || reserved;
@@ -97,7 +97,6 @@ function render() {
   connectButton.textContent = streaming ? "Disconnect" : "Connect";
   device.disabled = streaming || connectButton.disabled;
   scan.disabled = scanning || streaming || connectButton.disabled;
-  scan.hidden = Boolean(reading.simulated);
   graph.hidden = !streaming;
   detail.hidden = !streaming;
   value.textContent = pinned ? "Pulse input is at its limit. Check the signal wire and 3.3 V power." :
@@ -111,10 +110,11 @@ function render() {
   const reason = manualPause ? "manual" : listen.dataset.handlingAudio === "true" ? null : reading.support_reason;
   notice.hidden = !reason;
   const prompt = reason === "baseline" ?
-    (reading.simulated ? "The rehearsal signal stayed above baseline. Open Quick Words to choose a message." :
-      "Your pulse has stayed above your baseline. Would you like help communicating?") : "Pause whenever you're ready.";
+    "Your pulse has stayed above your baseline. Would you like help communicating?" : "Pause whenever you're ready.";
   if (reason && noticeText.textContent !== prompt) noticeText.textContent = prompt;
-  drawPulseWaveform(graph, reading.samples);
+  adc.hidden = !streaming || !reading.samples.length;
+  adc.textContent = describePulseSamples(reading.samples);
+  drawPulseWaveform(graph, reading.samples, {faint: reading.quality !== "stable"});
 }
 
 function showPulseError(message) {
@@ -175,7 +175,7 @@ dismiss.addEventListener("click", () => {
     refreshPulse("dismiss");
   }
 });
-window.addEventListener("resize", () => drawPulseWaveform(graph, reading.samples));
+window.addEventListener("resize", render);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refreshPulse();
 });

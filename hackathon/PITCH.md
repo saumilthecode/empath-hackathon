@@ -4,7 +4,7 @@ One turtle helps autistic people ask what someone means and say what would help.
 
 **Prelims** · Five minutes including the live demo, followed by two minutes for questions. **Finals** · Five minutes including the demo, followed by two minutes for questions. The stage deck has ten slides.
 
-Open the [offline projection PDF](empath-pitch-offline.pdf) full-screen. Edit the current deck in [Canva](https://www.canva.com/design/DAHcP7-6Eh0/QobrozbIk01wpfgwBtuPrg/edit).
+Open the [offline projection PDF](empath-pitch-offline.pdf) full-screen. The original editable template is in [Canva](https://www.canva.com/design/DAHcP7-6Eh0/QobrozbIk01wpfgwBtuPrg/edit).
 
 ## Short pitch
 
@@ -22,14 +22,14 @@ Use two consenting adult teammates to play the student and teacher. Introduce th
 | 0:55–1:38 | 4 · Listen | The student taps **Listen**, the teacher repeats the line, and the student taps **Done**. Review the question. Ask it aloud and have the teacher confirm, “You have two minutes.” |
 | 1:38–1:50 | 5 · Listen on the turtle | “The Mac transcribes the turtle’s short clip and measures delivery. Browser Listen gives live captions and local cues.” |
 | 1:50–3:15 | 6 · Quick Words and caregiver view | Teacher shares **Noisy classroom**. Show the caregiver window waiting. Tap **Quick Words → Too loud** on the BOX‑3. Open **All Words** if needed. After the phrase plays, choose **Share to Mac → Share**. The teacher offers a quieter place. The student chooses **Hear reply**, then **That helped**. End sharing. |
-| 3:15–3:55 | 7 · Same pulse, different response | “Both scenes replay a rise from 70 to 100 BPM. This is synthetic data. In the classroom example, the tree offers a private check-in. During active play, it leaves the board alone. The student can always ask for help.” |
+| 3:15–3:55 | 7 · A private check-in | “The turtle measures room sound and movement. A fingertip sensor can add pulse if the student opts in. EMsense can offer a choice privately. The student can dismiss it or open the board any time.” |
 | 3:55–4:12 | 8 · What changes | Point out one difference from a caption or a sensor alert. The student gets a question they can ask or a check-in they control. |
 | 4:12–4:45 | 9 · Where it can run | “Today we have one BOX‑3 turtle and a Mac, with a browser fallback that works without the turtle. The teacher sees only what the student chose to share. Phones, watches, other toys and AAC devices are future ports. Next we’ll check fit and how useful the exchange is.” |
 | 4:45–5:00 | 10 · Back to the classroom | Repeat the student’s question about a quieter place and thank the judges. Open the two-minute Q&A. |
 
-**Time cuts.** If Listen is still processing at 1:30, cancel and use slide 4. Begin the caregiver exchange by 1:50. If the physical handoff stalls for ten seconds, use **Check in → Choose a message** in the browser. If projection or the app fails, narrate the [25-second recorded rehearsal](empath-demo-backup.mp4) or use slide 6. Reach the synthetic comparison on slide 7 by 3:15.
+**Time cuts.** If Listen is still processing at 1:30, cancel and use slide 4. Begin the caregiver exchange by 1:50. If the physical handoff stalls for ten seconds, use **Check in → Choose a message** in the browser. If projection or the app fails, narrate the [25-second recorded rehearsal](empath-demo-backup.mp4) or use slide 6. Reach the sensor explanation on slide 7 by 3:15.
 
-Slide 3 labels the plush as a design reference. Slides 4 and 6 show firmware and browser captures. Slide 7 uses the same replay at 100 BPM under two simulated sound and movement presets. The small timing figure on slide 9 measures browser propagation after Share on one Mac. [Bench and timing evidence](EVIDENCE.md)
+Slide 3 labels the plush as a design reference. Slides 4 and 6 show firmware and browser captures. Slide 7 explains the live sensor inputs and the wearer’s choices. The small timing figure on slide 9 measures browser propagation after Share on one Mac. [Bench and timing evidence](EVIDENCE.md)
 
 ### Final round
 
@@ -38,7 +38,7 @@ Use the same five-minute script and leave two minutes for Q&A. The organizer's o
 ### Turtle speech and sensor comparison
 
 1. Use the [controlled Listen comparison](LISTEN-ABLATION.md) before the talk. Follow one exact transcript across the four input configurations. “Okay” received a more specific question with the hall-practice offer in context. Adding acoustic measurements kept the local meaning and question the same. Use **Ask aloud** in the live classroom exchange to put the question to the speaker.
-2. Keep the pulse row’s **Synthetic replay** label visible in **Check-in diagnostics**. With **Noisy classroom** selected, introduce sound near the still turtle and show the private invitation. Then make the room quiet, switch the caregiver activity to **Playtime**, and gently move the turtle. Compare the decision at the same pulse with live sound and motion. Use the labeled presets for a controlled version. [Live demo sequence](DEMO.md#live-turtle-with-pulse-replay)
+2. Use **Check-in diagnostics** to show the live microphone and movement measurements. If the wearer opts in and places a fingertip on G9, show the raw pulse waveform and signal quality. Use **Check in** if the room is already loud or if the automatic invitation takes too long. [Live demo sequence](DEMO.md#live-turtle-sensors)
 3. Use **Quick words → Too loud** on the turtle. Let it speak the selected phrase. For the caregiver handoff, choose **Share to Mac**, confirm, and have the caregiver offer a quieter place. The student can hear the reply and give feedback on the turtle. [Turtle assembly and test](../hardware/plush-turtle/README.md)
 
 ### 90-second booth version
@@ -47,7 +47,7 @@ Use the same five-minute script and leave two minutes for Q&A. The organizer's o
 | --- | --- |
 | 0:00–0:15 | “A classroom gets loud. A student wants a quieter place but needs another way to tell their teacher. EMpath lets them choose a symbol or type a message.” |
 | 0:15–0:55 | Start with the caregiver view waiting. The student selects **Too loud**, then shares it. The caregiver offers a quieter space and the student answers **That helped**. Pause briefly on the feedback. |
-| 0:55–1:15 | “The child can open the board any time. The optional fingertip sensor can also offer a private check-in. We replayed the same simulated signal during class and play, and the student shared different answers.” Show the [two-context image](empath-same-pulse.png) if the display is available. |
+| 0:55–1:15 | “The child can open the board any time. The optional fingertip sensor can also offer a private check-in. With steady fingertip contact, we can check whether the sensor has a usable pulse estimate.” Show slide 7 if a display is available. |
 | 1:15–1:30 | “We tested the exchange from both views. Next we’ll measure whether it helped adult role-play pairs get the intended need across and offer the right support.” |
 
 ## Judge Q&A
@@ -64,12 +64,12 @@ Browser Listen uses local Whisper and cue rules for live captions. Turtle Listen
 
 The local comparison kept each Whisper transcript fixed across nine scripted cases. Acoustics changed none of the 18 matched meaning and question comparisons. In one GPT‑6.2 Sol pass, context alone scored 16/18 for clarification, and adding acoustics brought it to 11/18. For example, adding acoustics led the model to treat an undecided “Okay” as agreement. These are engineering results from scripted examples. [Results and reproduction](LISTEN-ABLATION.md)
 
-**Where does the adaptive word board learn its suggestions?**
+**How does the word board choose its suggestions?**
 
-The team wrote a prompt policy and fitted a decision tree to approximate it on generated examples. It combines room sound level, device movement, activity and optional quality-gated optical pulse to offer a private check-in and rank four phrases. **All words** and a fixed-order setting remain available. Its training data and stage replay are synthetic. How often its prompts are useful to people is an open pilot question. [Training script](../scripts/train-turtle-checkin.py)
+The current prototype applies explicit rules to live room sound level, device movement, activity and optional optical pulse with a usable signal. It can offer a private check-in with four phrases. **All words** and a fixed-order setting remain available. How often its prompts are useful to people is an open pilot question. [Live sensing](DEMO.md#live-turtle-sensors)
 
 **What exactly does the pulse signal tell you?**  
-The quiet replay shows when a usable pulse rise changes the policy from waiting to a general check-in. The classroom and play presets show how other inputs change the recommendation at a fixed pulse. Activity and contact quality matter. When the child enables pulse on their communication board, the observation can offer a private check-in. The child decides what to share about their experience. [Pulse comparison and bench evidence](EVIDENCE.md#what-pulse-changes-in-the-rehearsal-policy)
+With usable contact, EMsense can compare the current pulse estimate with a resting measurement after opt-in. A sustained rise can offer a private check-in. Sound, movement and the current activity affect the next choice. The child decides what to share about their experience. [Bench evidence](EVIDENCE.md#physical-box-3-regression-check)
 
 **What if a child does not want to wear it, or cannot read the labels?**  
 The manual path and choice board work independently of the sensor. Large symbols and short labels offer multiple ways to navigate the board. Keep the child’s established communication methods available. Validate symbol comprehension and access preferences with intended users during later evaluation.

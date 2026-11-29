@@ -23,8 +23,6 @@ def available_ports():
 
 
 class PulseReader:
-    resting_reference_bpm = None
-
     def __init__(self):
         self.lock = threading.Lock()
         self.samples = deque(maxlen=360)
@@ -96,13 +94,6 @@ class PulseReader:
                 self.state = "idle"
                 self.error = None
 
-    def use_box(self):
-        with self.lock:
-            if self.box_port is None:
-                return False
-            self._select_box_locked()
-            return True
-
     def _select_box_locked(self):
         self.box_enabled = True
         if self.reader is not None:
@@ -157,7 +148,7 @@ class PulseReader:
             self._expire_box_signal_locked(time.monotonic())
             if self.state != "streaming" or self.quality != "stable" or self.pulse_bpm is None:
                 return False
-            self.baseline_bpm = self.resting_reference_bpm or self.pulse_bpm
+            self.baseline_bpm = self.pulse_bpm
             self.above_baseline_since = None
             self.baseline_alerted = False
             if self.support_reason == "baseline":
@@ -255,7 +246,7 @@ class PulseReader:
         except OSError as exception:
             raise RuntimeError("Could not read the sensor. Check the USB cable and close any serial monitor.") from exception
 
-    def stream(self, port, allow_legacy=False, source_label=None):
+    def stream(self, port, allow_legacy=False):
         port.reset_input_buffer()
         began = time.monotonic()
         last_sample = began
@@ -297,7 +288,7 @@ class PulseReader:
                 with self.lock:
                     if not self.stop_requested.is_set():
                         self.state = "streaming"
-                        self.source = source_label or reported_source or "USB pulse sensor"
+                        self.source = reported_source or "USB pulse sensor"
                         self.port = port.port
             elif connected and line == b"BUTTON PRESS":
                 self.set_support("button")

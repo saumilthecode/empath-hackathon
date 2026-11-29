@@ -8,7 +8,7 @@ from care_box import NOTICE_TEXT, pulse_input, pulse_notice
 from conversation import UNMATCHED_CLARIFICATION, assist, clear_reply
 from listen_feedback import DISPLAY_WORD_LIMIT, HISTORY_LIMIT, STYLE_GUIDANCE, TONE_LABELS, ListenSettings, display_word_count, request_feedback
 from talk_sessions import MESSAGE_LIMIT
-from turtle_checkin import DEMO_BASELINE_BPM, DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
+from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
 
 
 LISTEN_REPLY_BUDGET_SECONDS = 9.5
@@ -54,14 +54,12 @@ def listen_review(result, features, context):
         span, pace = features.get("pitch_span"), features.get("words_per_second")
         flat_and_slow = span is not None and span < 2.5 and pace is not None and pace <= 2.5
         different_context = bool(context) and literal_sentiment(context) == "Negative"
-        if flat_and_slow or different_context:
-            explanation = "The words sound approving. More than one reading is possible here."
-            if different_context:
-                explanation += " The previous turn mentioned a problem."
-            question = "Does that work for you?"
-            return explanation, question
-        return "The words express approval.", "Could you say that another way?"
-    return "You can ask for clearer wording if any part is unclear.", "Could you say that another way?"
+        if different_context:
+            return "The words express approval. The previous turn mentioned a problem.", "Does that work for you?"
+        if flat_and_slow:
+            return "The words express approval. The delivery leaves the intent open.", ""
+        return "The words express approval.", ""
+    return "Read their exact words.", ""
 
 
 class TalkBox:
@@ -238,26 +236,24 @@ class TalkBox:
             pulse = self.sessions.pulse_reading(self.token)
             pulse_event = pulse_notice(pulse)
             context = state["context"]
-            room = sensors["room"] or {"sound": None, "sound_delta_db": None, "calibrated": False, "status": "waiting"}
-            decision = live_checkin(raised=pulse_event in ("pulse", "rehearsal"), motion_mg=sensors["motion_mg"],
+            room = sensors["room"] or {"sound_dbfs": None, "sound_delta_db": None, "calibrated": False, "status": "waiting"}
+            decision = live_checkin(raised=pulse_event == "pulse", motion_mg=sensors["motion_mg"],
                                     room=room, playing=context == "play", noisy=context == "noisy")
             # A saved Listen review can be revisited. An unshared expressive draft still belongs to its author.
             draft_busy = bool(self.draft and not self.draft.get("listen"))
             invitation = self.checkin.observe("waiting" if draft_busy else decision["action"], now)
             self.live_decision = {**decision, "pulse_bpm": pulse.get("pulse_bpm"),
                                   "pulse_baseline": pulse.get("baseline_bpm"),
-                                  "pulse_live": bool(pulse.get("port")) and not pulse.get("simulated"),
                                   "pulse_input": pulse_input(pulse, state["pulse_enabled"]),
                                   "activity": context,
                                   "motion_status": sensors.get("motion_status"),
                                   "draft_busy": draft_busy,
-                                  "dismissed": self.checkin.dismissed or now < self.checkin.cooldown_until,
-                                  "source": "Live BOX-3"}
+                                  "dismissed": self.checkin.dismissed or now < self.checkin.cooldown_until}
             if pulse_event == "button":
                 self.live_notice = "button"
             elif invitation == "sound":
                 self.live_notice = "sound"
-            elif invitation == "general" and pulse_event in ("pulse", "rehearsal"):
+            elif invitation == "general" and pulse_event == "pulse":
                 self.live_notice = pulse_event
             else:
                 self.live_notice = None
@@ -280,11 +276,7 @@ class TalkBox:
             if reading.get("quality") == "stable":
                 bpm = reading.get("pulse_bpm") or 0
             baseline = reading.get("baseline_bpm") or 0
-            if reading.get("simulated"):
-                source = "Synthetic replay"
-                baseline = DEMO_BASELINE_BPM
-                status = "Simulated pulse"
-            elif bpm:
+            if bpm:
                 status = "Steady reading"
             elif reading.get("quality") == "adjust":
                 status = "Adjust fingertip contact"
@@ -584,9 +576,9 @@ class TalkBox:
         direct_reply = clear_reply(source)
         tone = "straightforward" if direct_reply else "unclear"
         if display_word_count(question) > 12:
-            question = "Could you say that another way?"
+            question = ""
         if display_word_count(TONE_LABELS[tone], feedback, question) > DISPLAY_WORD_LIMIT:
-            feedback = "Read their exact words below."
+            feedback = "Read their exact words."
         use_ai = settings.enabled and not direct_reply
         suggestion = None
         if use_ai:

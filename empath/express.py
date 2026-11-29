@@ -3,7 +3,6 @@ import secrets
 import threading
 import time
 
-from turtle_checkin import PrivateCheckIn
 
 
 SESSION_SECONDS = 30 * 60
@@ -44,7 +43,7 @@ class ExpressSessions:
             self.sessions[viewer] = {"owner": owner, "message": None, "response": None,
                                      "expires": time.monotonic() + SESSION_SECONDS, "lease": 0,
                                      "care": care, "context": "unknown",
-                                     "caregiver_observation": "", "sense_scene": "", "feedback": None}
+                                     "caregiver_observation": "", "feedback": None}
             self.owners[owner] = viewer
             return {"owner": owner, "viewer": viewer}
 
@@ -85,7 +84,7 @@ class ExpressSessions:
             if action == "share":
                 contents = {"text": text, "guidance": guidance, **(details or {})}
                 if care:
-                    contents["observation"] = notice if include_observation and notice in ("pulse", "rehearsal") else None
+                    contents["observation"] = notice if include_observation and notice == "pulse" else None
                 current = entry["message"]
                 if not care or current is None or any(current.get(key) != value for key, value in contents.items()):
                     entry["message"] = {"id": secrets.token_hex(12),
@@ -97,7 +96,7 @@ class ExpressSessions:
                 entry["lease"] = time.monotonic() + SENDER_LEASE_SECONDS
             result = self.state(entry, care)
             if care:
-                result.update(pulse_enabled=pulse_enabled, pulse_notice=notice, sense_scene=entry["sense_scene"])
+                result.update(pulse_enabled=pulse_enabled, pulse_notice=notice)
                 if (renew or renew_pulse) and pulse_enabled:
                     self.pulse_lease = time.monotonic() + SENDER_LEASE_SECONDS
             return result
@@ -146,29 +145,6 @@ class ExpressSessions:
             entry["feedback"] = feedback
             return True
 
-    def set_sense_scene(self, owner, scene):
-        with self.lock:
-            self.prune()
-            entry = self.sessions.get(self.owners.get(owner))
-            if not entry or not entry["care"]:
-                return False
-            entry["sense_scene"] = scene
-            if not scene:
-                entry.pop("replay_gate", None)
-            return True
-
-    def replay_invitation(self, owner, scene, action):
-        with self.lock:
-            self.prune()
-            entry = self.sessions.get(self.owners.get(owner))
-            if not entry or not scene or entry["sense_scene"] != scene:
-                return None, False
-            if "replay_gate" not in entry:
-                entry["replay_gate"] = PrivateCheckIn()
-            gate = entry["replay_gate"]
-            now = time.monotonic()
-            return gate.observe(action, now), gate.dismissed or now < gate.cooldown_until
-
     def attach_pulse(self, owner, enabled, reset_calibration):
         with self.lock:
             self.prune()
@@ -202,12 +178,7 @@ class ExpressSessions:
     def dismiss_pulse(self, owner, clear_invitation):
         with self.lock:
             self.prune()
-            entry = self.sessions.get(self.owners.get(owner))
-            gate = entry and entry.get("replay_gate")
-            if gate:
-                gate.dismiss()
-            if self.pulse_owner == owner:
-                clear_invitation()
-                return True
-            return bool(gate)
-
+            if self.pulse_owner != owner or owner is None:
+                return False
+            clear_invitation()
+            return True

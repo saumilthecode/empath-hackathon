@@ -1,5 +1,5 @@
 import { createConversationRecorder } from "/conversation-mic.js";
-import { drawPulseWaveform } from "/pulse-waveform.js";
+import { describePulseSamples, drawPulseWaveform } from "/pulse-waveform.js";
 
 const field = (id) => document.getElementById(id);
 const child = document.body.dataset.careRole === "child";
@@ -102,9 +102,8 @@ function choiceButton(key, need) {
   return button;
 }
 
-function observationText(kind) {
-  return kind === "rehearsal" ? "The child shared a change in the synthetic rehearsal pulse." :
-    "The child chose to share a pulse change.";
+function observationText() {
+  return "The child shared that their pulse changed.";
 }
 
 function preferenceText(key) {
@@ -142,7 +141,7 @@ function privateInteraction() {
 }
 
 function hasPulseObservation() {
-  return state?.pulse_notice === "pulse" || state?.pulse_notice === "rehearsal";
+  return state?.pulse_notice === "pulse";
 }
 
 function sameAsShared(text, message) {
@@ -267,10 +266,7 @@ function renderChild() {
     (Boolean(notice) && state.emsense?.offered && state.emsense.action === "sound");
   const prompt = soundCheckin ? "Would a quieter place help?" : "What would help?";
   write("checkin-text", prompt);
-  const soundSource = state?.emsense?.inputs?.sound?.source;
-  const reason = soundCheckin && soundSource === "replay" ? "The synthetic replay shows a louder room." :
-    soundCheckin && soundSource === "live" ? "The turtle picked up more room sound." :
-    notice === "rehearsal" ? "The synthetic replay stayed above its baseline." :
+  const reason = soundCheckin ? "The turtle picked up more room sound." :
     notice === "pulse" ? "Your pulse stayed above your resting baseline." : "";
   field("checkin-reason").hidden = !reason;
   write("checkin-reason", reason);
@@ -332,7 +328,7 @@ function renderChild() {
   renderBox();
   renderListen();
   renderPulse();
-  renderRehearsal();
+  renderRoomSensors();
   renderDiagnostics();
 
   field("published").hidden = !current;
@@ -340,7 +336,7 @@ function renderChild() {
   field("shared-preference").hidden = !current?.preference;
   write("shared-preference", current?.preference ? preferenceText(current.preference) : "");
   field("shared-observation").hidden = !current?.observation;
-  write("shared-observation", current?.observation ? observationText(current.observation) : "");
+  write("shared-observation", current?.observation ? observationText() : "");
   field("caregiver-reply").hidden = !state?.response;
   write("reply", state?.response?.text ? `Your caregiver says: ${responseText()}` :
     state?.response ? `Your caregiver chose: ${responseText()}.` : "");
@@ -427,13 +423,10 @@ function renderPulse() {
   toggle.disabled = busy || !reachable;
   write("pulse-toggle", enabled ? "Turn off pulse check-ins" : "Enable pulse check-ins");
 
-  const demo = Number.isFinite(state?.demo_pulse_reference);
   const streaming = reachable && pulse?.state === "streaming";
-  const replay = pulse?.port === "synthetic";
   const reconnecting = box?.reconnecting && !streaming;
   const stable = streaming && pulse.quality === "stable" && Number.isFinite(pulse.pulse_bpm);
   const samples = streaming ? pulse.samples ?? [] : [];
-  const source = field("turtle-pulse-source");
   const calibrate = field("turtle-pulse-baseline");
   const switching = ["connecting", "disconnecting"].includes(pulse?.state);
   const hasBaseline = streaming && Number.isFinite(pulse.baseline_bpm);
@@ -442,22 +435,16 @@ function renderPulse() {
   const connect = field("turtle-pulse-connect");
   connect.hidden = !enabled || streaming || Boolean(box?.attached);
   connect.disabled = busy || !reachable;
-  source.hidden = !demo || !pulse || (streaming && !replay && !pulse.box_available);
-  source.disabled = busy || !reachable || switching;
-  write("turtle-pulse-source", replay ? (pulse.box_available ? "Use live G9 pulse" : "Stop pulse replay") : "Use pulse replay");
-  calibrate.hidden = !streaming || (replay && hasBaseline);
+  calibrate.hidden = !streaming;
   calibrate.disabled = busy || !stable;
-  write("turtle-pulse-baseline", replay ? `Play rise from ${state.demo_pulse_reference} BPM` :
-    hasBaseline ? "Update resting baseline" : "Set resting baseline");
+  write("turtle-pulse-baseline", hasBaseline ? "Update resting baseline" : "Set resting baseline");
   field("turtle-pulse-help").hidden = calibrate.hidden;
-  write("turtle-pulse-help", calibrate.hidden ? "" : replay ?
-    "The replay starts at a simulated resting pulse. Play a sustained rise to rehearse the private check-in." :
+  write("turtle-pulse-help", calibrate.hidden ? "" :
     "Hold your fingertip still while resting, then use the steady reading as your baseline.");
 
-  const sourceLabel = !streaming ? "" : replay ? "Synthetic replay" :
-    (pulse.box_integrated ? "Live G9 sensor" : "Live sensor");
-  field("replay-pulse-source").hidden = !sourceLabel;
-  write("replay-pulse-source", sourceLabel);
+  const sourceLabel = !streaming ? "" : pulse.box_integrated ? "Live G9 sensor" : "Live pulse sensor";
+  field("pulse-source-label").hidden = !sourceLabel;
+  write("pulse-source-label", sourceLabel);
   field("turtle-pulse-reference").hidden = !hasBaseline;
   write("turtle-pulse-reference", hasBaseline ? `Baseline ${pulse.baseline_bpm} BPM` : "");
   field("turtle-pulse-value").hidden = !stable;
@@ -469,48 +456,42 @@ function renderPulse() {
   else if (!streaming && (pulse?.state === "error" || box?.error)) status = "Pulse connection failed. Check the sensor connection.";
   else if (switching || (box?.attached && !box.ready && !streaming)) status = "Connecting…";
   else if (stable) status = "Steady reading";
-  else if (replay) status = "Preparing the synthetic replay…";
   else if (streaming && pulse.quality === "adjust") status = "Waiting for steady fingertip contact.";
   else if (streaming && samples.length) status = "Collecting a steady pulse…";
   else if (streaming) status = "Place your fingertip on the sensor and hold still.";
   write("turtle-pulse-status", status);
   const graph = field("turtle-pulse-graph");
-  graph.hidden = !streaming;
-  drawPulseWaveform(graph, pulse?.quality === "adjust" ? [] : samples, {faint: !stable, capacity: 180});
+  graph.hidden = samples.length < 2;
+  field("turtle-pulse-adc").hidden = !samples.length;
+  write("turtle-pulse-adc", describePulseSamples(samples));
+  drawPulseWaveform(graph, samples, {faint: !stable});
 }
 
-function renderRehearsal() {
-  const rehearsal = field("turtle-rehearsal");
-  const select = field("rehearsal-scene");
-  rehearsal.hidden = !connection || !Object.hasOwn(state || {}, "turtle_rehearsal");
-  if (rehearsal.hidden) return;
-  const live = box?.room_enabled === true;
-  const liveAvailable = box?.ready && box.hardware?.motion && box.hardware.room_monitor;
-  field("rehearsal-live").disabled = busy || !reachable || !liveAvailable;
-  write("rehearsal-live", live ? "Stop live sound and motion" : "Use live sound and motion");
-  field("rehearsal-calibrate").hidden = !live;
-  field("rehearsal-calibrate").disabled = busy || !reachable || !liveAvailable;
-  const demo = Number.isFinite(state?.demo_pulse_reference);
-  field("rehearsal-presets").hidden = live || !demo;
-  select.disabled = busy || !reachable;
-  if (!busy) select.value = state.sense_scene;
-  write("rehearsal-input-status", reachable && live ? "Live room sampling is enabled." : "");
+function renderRoomSensors() {
+  const controls = field("room-sensors");
+  controls.hidden = !connection || !box?.attached;
+  if (controls.hidden) return;
+  const live = box.room_enabled === true;
+  const available = box.ready && box.hardware?.motion && box.hardware.room_monitor;
+  field("room-monitor").disabled = busy || !reachable || !available;
+  write("room-monitor", live ? "Stop live sound and motion" : "Use live sound and motion");
+  field("room-calibrate").hidden = !live;
+  field("room-calibrate").disabled = busy || !reachable || !available;
 }
 
 function inputDescription(kind, input) {
   if (!input) return "Unavailable";
-  const source = {live: "Live", replay: "Synthetic replay", manual: "Manual", unavailable: "Unavailable"}[input.source] || "Unavailable";
+  const source = {live: "Live", manual: "Manual", unavailable: "Unavailable"}[input.source] || "Unavailable";
   const details = [source];
   if (input.status && input.status !== input.source && input.status !== "unavailable") details.push(input.status.replaceAll("_", " "));
   if (kind === "pulse") {
     if (Number.isFinite(input.bpm)) details.push(`${input.bpm} BPM`);
     if (Number.isFinite(input.baseline_bpm)) details.push(`baseline ${input.baseline_bpm} BPM`);
   } else if (kind === "activity") {
-    const name = input.source === "replay" ?
-      {classroom: "Noisy classroom", play: "Active play", quiet: "Quiet activity"}[input.value] : options.contexts[input.value]?.label;
+    const name = options.contexts[input.value]?.label;
     if (name && input.value !== "unknown") details.push(name);
   } else {
-    if (Number.isFinite(input.score)) details.push(`${input.score}/100`);
+    if (Number.isFinite(input.dbfs)) details.push(`${input.dbfs} dBFS`);
     if (Number.isFinite(input.delta_db)) details.push(`${input.delta_db > 0 ? "+" : ""}${input.delta_db} dB from quiet`);
     if (Number.isFinite(input.baseline_dbfs)) details.push(`quiet baseline ${input.baseline_dbfs} dBFS`);
     if (Number.isFinite(input.mg)) details.push(`${input.mg} mg`);
@@ -525,7 +506,7 @@ function renderDiagnostics() {
   const result = reachable && connection ? state?.emsense : null;
   write("diagnostic-model", result?.model || "");
   const action = {sound: "offer quieter words", general: "offer a general check-in", none: "no check-in", waiting: "waiting for inputs"};
-  write("rehearsal-result", !result ? "Waiting for a current decision" :
+  write("diagnostic-result", !result ? "Waiting for a current decision" :
     result.offered ? "Private check-in offered" : "No automatic invitation");
   write("diagnostic-reason", result?.reason || "");
   const paused = Boolean(result?.offered && privateInteraction() && !manualCheckin);
@@ -567,7 +548,7 @@ function renderCaregiver() {
   write("shared-preference", current?.preference ? preferenceText(current.preference) : "");
   write("incoming-message", current ? `Message from the child: ${current.text}. ${current.preference ? preferenceText(current.preference) : ""}`.trim() : "");
   field("observation").hidden = !current?.observation;
-  write("observation", current?.observation ? observationText(current.observation) : "");
+  write("observation", current?.observation ? observationText() : "");
   field("waiting").hidden = Boolean(current);
   field("confirmed").hidden = !current;
   write("response-result", state?.response ? `You sent: ${responseText()}` : "");
@@ -652,7 +633,7 @@ async function mutation(action, data = {}) {
   else if (success && action === "share") field("shared-title").focus();
   else if (success && action === "respond" && data.response === "custom") field("response-result").focus();
   else if (trigger instanceof HTMLElement && !trigger.hidden && !trigger.disabled) trigger.focus();
-  else if (success && ["pulse-baseline", "pulse-source"].includes(action)) field("turtle-pulse-status").focus();
+  else if (success && action === "pulse-baseline") field("turtle-pulse-status").focus();
 }
 
 function clearConnection() {
@@ -818,13 +799,9 @@ function initChild() {
   };
   window.addEventListener("hashchange", openSettingsLink);
   openSettingsLink();
-  field("rehearsal-scene").addEventListener("change", (event) => mutation("rehearsal-scene", { scene: event.target.value }));
-  field("rehearsal-live").addEventListener("click", () => mutation("rehearsal-live", { enabled: !box?.room_enabled }));
-  field("rehearsal-calibrate").addEventListener("click", () => mutation("rehearsal-live", { enabled: true, recalibrate: true }));
+  field("room-monitor").addEventListener("click", () => mutation("room-monitor", { enabled: !box?.room_enabled }));
+  field("room-calibrate").addEventListener("click", () => mutation("room-monitor", { enabled: true, recalibrate: true }));
   field("turtle-pulse-baseline").addEventListener("click", () => mutation("pulse-baseline"));
-  field("turtle-pulse-source").addEventListener("click", () => {
-    mutation("pulse-source", { source: state?.pulse_reading?.port === "synthetic" ? "live" : "replay" });
-  });
   field("turtle-pulse-connect").addEventListener("click", () => {
     field("care-box").open = true;
     field("care-box-scan").focus();

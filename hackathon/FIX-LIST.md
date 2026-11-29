@@ -6,7 +6,7 @@
 - [x] Listen uses specific local wording questions in the browser and on the turtle. Recognized clear requests, offers and timing questions lead to a read-only review. The wearer keeps the original transcript.
 - [x] The turtle's Somewhere quiet and Headphones phrases keep their exact wording through Share and offer quieter-space support to the caregiver.
 - [x] Recordings, playback, private drafts and dismissal gate automatic invitations. Sharing requires a confirmation. The wearer can hide a message or end the session.
-- [x] A verified serial identity recovers beside a spare ESP32 in an emulated port change. Source labels distinguish live readings and replay for pulse, sound and movement.
+- [x] A verified serial identity recovers beside a spare ESP32 in an emulated port change. Operator tools show actual pulse ADC counts, relative sound and movement. Pulse BPM clears when contact is unusable.
 - [x] Praat pitch and context-first Listen are independently configurable. The existing stage configuration is documented for rollback. [Listen evidence](LISTEN-ABLATION.md)
 - [x] The ten-slide PDF, offline video and paper board passed the stage file check. [Demo preparation](SUTD-HANDOFF.md)
 
@@ -21,7 +21,7 @@
 - [ ] Pair the identified BOX-3 and confirm Listen recording, full transcript, cancel, Quick Words playback, and the confirmed caregiver share.
 - [ ] Recheck thumb reach, mic, speaker, cable strain and G9 contact with the device mounted. Confirm a fresh pulse estimate, then lift the finger and verify that the current reading clears.
 - [ ] Time a physical USB replug to a different Mac port while the spare ESP32 remains connected.
-- [ ] Collect readings while an adult holds, walks with, rocks and deliberately moves the turtle. Record the fraction of movement windows that reach 25 mg before adjusting the scale.
+- [ ] Collect readings while an adult holds, walks with, rocks and deliberately moves the turtle. Record the raw movement distribution by activity before adjusting the check-in threshold.
 - [ ] Run the five-minute exchange with the actual display and the second person. Keep the skippable check-in and the caregiver response visible. Play the offline backup once. [Pitch script](PITCH.md) · [Physical checks](SUTD-HANDOFF.md#physical-acceptance-at-sutd)
 
 ## Participant evaluation

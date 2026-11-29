@@ -117,7 +117,7 @@
           <summary id="turtle-pulse-title">Pulse check-ins</summary>
           <p id="pulse-privacy" class="care-hint">The turtle can check in if your pulse stays higher than usual. You choose what to share.</p>
           <p id="turtle-pulse-value" hidden></p>
-          <p id="replay-pulse-source" class="care-hint" hidden></p>
+          <p id="pulse-source-label" class="care-hint" hidden></p>
           <p id="turtle-pulse-status" class="care-hint" role="status" tabindex="-1"></p>
           <div class="care-buttons" id="turtle-pulse-controls">
             <button type="button" class="secondary-button" id="pulse-toggle" aria-describedby="pulse-privacy">Enable pulse check-ins</button>
@@ -144,7 +144,7 @@
           <h2 id="diagnostics-title">Check-in diagnostics</h2>
           <span id="diagnostic-model" class="care-hint"></span>
         </div>
-        <p id="rehearsal-result" class="diagnostic-outcome"></p>
+        <p id="diagnostic-result" class="diagnostic-outcome"></p>
         <p id="diagnostic-reason"></p>
         <p id="diagnostic-local" class="care-hint" hidden></p>
         <dl class="diagnostic-inputs" aria-label="Inputs to the current decision">
@@ -175,30 +175,20 @@
           <summary id="sensor-setup">Pulse setup and calibration</summary>
           <p id="pulse-opt-in-hint" class="care-hint">Enable pulse check-ins on the wearer’s screen to use these controls.</p>
           <p id="turtle-pulse-reference" class="care-hint" hidden></p>
+          <p id="turtle-pulse-adc" class="care-hint" hidden></p>
           <canvas id="turtle-pulse-graph" aria-hidden="true" hidden></canvas>
           <p id="turtle-pulse-help" class="care-hint" hidden></p>
           <div class="care-buttons">
             <button type="button" class="secondary-button" id="turtle-pulse-baseline" aria-describedby="turtle-pulse-help" hidden>Set resting baseline</button>
             <button type="button" class="secondary-button" id="turtle-pulse-connect" aria-controls="care-box" hidden>Connect turtle</button>
-            <button type="button" class="secondary-button" id="turtle-pulse-source" hidden>Use pulse replay</button>
           </div>
         </details>
-        <details class="care-settings" id="turtle-rehearsal" hidden>
-          <summary>Sensor replay rehearsal</summary>
-          <p class="care-hint">The turtle sends room sound levels and movement when connected. It records speech when you tap <strong>Listen</strong>.</p>
+        <details class="care-settings" id="room-sensors" hidden>
+          <summary>Live room sensors</summary>
+          <p class="care-hint">Room sensing uses microphone levels and turtle movement. Tap <strong>Listen</strong> to record speech.</p>
           <div class="care-buttons">
-            <button type="button" class="secondary-button" id="rehearsal-live" disabled>Use live sound and motion</button>
-            <button type="button" class="secondary-button" id="rehearsal-calibrate" hidden>Reset quiet baseline</button>
-          </div>
-          <p class="care-hint" id="rehearsal-input-status"></p>
-          <div id="rehearsal-presets">
-            <label for="rehearsal-scene">Simulated sound and movement</label>
-            <select id="rehearsal-scene">
-              <option value="">Turn off simulated sound and movement</option>
-              <option value="classroom">Noisy classroom</option>
-              <option value="play">Active play</option>
-              <option value="quiet">Quiet activity</option>
-            </select>
+            <button type="button" class="secondary-button" id="room-monitor" disabled>Use live sound and motion</button>
+            <button type="button" class="secondary-button" id="room-calibrate" hidden>Reset quiet baseline</button>
           </div>
         </details>
         <details class="care-settings" id="listen-settings" hidden>
