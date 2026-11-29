@@ -7,7 +7,8 @@ from time import monotonic
 
 from care_box import NOTICE_TEXT, pulse_input, pulse_notice
 from conversation import UNMATCHED_CLARIFICATION, assist, clear_reply, is_ambiguous_short_reply
-from listen_feedback import DISPLAY_WORD_LIMIT, HISTORY_LIMIT, STYLE_GUIDANCE, TONE_LABELS, ListenSettings, display_word_count, request_feedback
+from listen_feedback import (DISPLAY_WORD_LIMIT, HISTORY_LIMIT, IRONIC_WORDING, STYLE_GUIDANCE, TONE_LABELS,
+                             ListenSettings, display_word_count, request_feedback)
 from talk_sessions import MESSAGE_LIMIT
 from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
 
@@ -15,6 +16,7 @@ from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, li
 LISTEN_REPLY_BUDGET_SECONDS = 9.5
 ACOUSTIC_ENHANCED = "acoustic-enhanced"
 CONTEXT_FIRST = "context-first"
+READ_EXACT_WORDS = "Read their exact words."
 
 
 def last_received(state):
@@ -58,14 +60,33 @@ def is_printer_demo_exchange(source, context, *, rehearsal=False):
     ))
 
 
-def listen_tone_label(tone, features):
-    if tone == "unclear":
-        from cues import pitch_label
+def local_tone(source, context):
+    from cues import NEGATIONS, literal_sentiment, words
 
-        measured = pitch_label(features.get("pitch_span"))
-        if measured:
-            return measured
-    return TONE_LABELS[tone]
+    if clear_reply(source):
+        return "straightforward", ""
+    if is_ambiguous_short_reply(source):
+        return "unclear", ""
+    spoken_words = words(source)
+    tokens = set(spoken_words)
+    wording = " ".join(spoken_words)
+    if IRONIC_WORDING.search(wording) and literal_sentiment(context) == "Negative":
+        return "sarcastic", "The wording could be ironic after the problem they mentioned."
+    if NEGATIONS.isdisjoint(tokens):
+        if re.search(r"\b(?:right now|right away|immediately|urgent|hurry)\b", wording):
+            return "urgent", "They bring up urgency or doing something straight away."
+        if re.search(r"\b(?:just kidding|just joking|i'm kidding|i'm joking)\b", wording):
+            return "playful", "They describe what they said as a joke."
+        if re.search(r"\b(?:this is important|take this seriously)\b", wording):
+            return "serious", "They say this deserves attention."
+    sentiment = literal_sentiment(source)
+    if sentiment == "Negative" and tokens.intersection(("again", "still", "twice")):
+        return "frustrated", "They describe a problem that continued or happened again."
+    if tokens.intersection(("thanks", "thank")) and NEGATIONS.isdisjoint(tokens):
+        return "warm", "They use words of thanks."
+    if sentiment == "Positive" and literal_sentiment(context) != "Negative":
+        return "warm", ""
+    return "unclear", ""
 
 
 def listen_review(result, features, context):
@@ -84,7 +105,7 @@ def listen_review(result, features, context):
         if flat_and_slow:
             return "The words express approval. The delivery leaves the intent open.", ""
         return "The words express approval.", ""
-    return "Read their exact words.", ""
+    return READ_EXACT_WORDS, ""
 
 
 class TalkBox:
@@ -601,16 +622,19 @@ class TalkBox:
         direct_reply = clear_reply(source)
         printer_demo = is_printer_demo_exchange(source, context, rehearsal=self.printer_demo)
         if printer_demo:
-            feedback = ("The praise could be sarcastic." if self.printer_demo
-                        else "The positive reply follows a reported problem.")
+            feedback = "“Wonderful” sounds like praise. After a setback, it can express frustration or disbelief."
             question, tone = "Does that work for you?", "sarcastic"
         else:
             feedback, question = listen_review(result, semantic_features, context)
-            tone = "straightforward" if direct_reply else "unclear"
+            tone, clue = local_tone(source, context)
+            if clue:
+                detailed = clue if feedback == READ_EXACT_WORDS else f"{feedback} {clue}"
+                if display_word_count(TONE_LABELS[tone], detailed, question) <= DISPLAY_WORD_LIMIT:
+                    feedback = detailed
         if display_word_count(question) > 12:
             question = ""
-        if display_word_count(listen_tone_label(tone, features), feedback, question) > DISPLAY_WORD_LIMIT:
-            feedback = "Read their exact words."
+        if display_word_count(TONE_LABELS[tone], feedback, question) > DISPLAY_WORD_LIMIT:
+            feedback = READ_EXACT_WORDS
         use_ai = settings.enabled and not (printer_demo or direct_reply or is_ambiguous_short_reply(source))
         suggestion = None
         if use_ai:
@@ -623,7 +647,9 @@ class TalkBox:
                 return
             if use_ai and settings is self.listen_settings and preference == self.listen_preference:
                 if suggestion:
-                    feedback, question, tone = suggestion
+                    feedback, question, suggested_tone = suggestion
+                    if suggested_tone != "unclear":
+                        tone = suggested_tone
                     feedback_source = "ai"
                 else:
                     feedback_source = "fallback"
@@ -654,6 +680,5 @@ class TalkBox:
                           "listen": bool(feedback_source),
                           "feedback": feedback, "feedback_source": feedback_source}
             if feedback_source:
-                features = (signal or {}).get("delivery", {})
-                self.draft.update(tone=tone, tone_label=listen_tone_label(tone, features))
+                self.draft.update(tone=tone, tone_label=TONE_LABELS[tone])
             self.publish(state)

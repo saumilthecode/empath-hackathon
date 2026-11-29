@@ -95,31 +95,40 @@ class ListenTranscriptTest(unittest.TestCase):
         self.assertEqual(packet["feedback_source"], "local")
 
     def test_printer_rehearsal_keeps_the_scripted_tone_on_repeat_takes(self):
-        for printer_demo, tone in ((False, "Possibly neutral"), (True, "Possible sarcasm")):
-            with self.subTest(printer_demo=printer_demo):
-                self.pair_box(printer_demo=printer_demo)
-                self.box.configure_listen(self.box.token, enabled=False)
-                self.audio(1, "That's wonderful.", {})
-                self.assertEqual(self.box.draft["tone_label"], tone)
-                self.audio(2, "So the printer crashed again. Now our assignment is gone.", {})
-                for capture_id in range(3, 9):
-                    self.audio(capture_id, "That's wonderful.", {})
-                    self.assertEqual(self.box.draft["tone_label"], tone)
-                    if printer_demo:
-                        self.assertEqual(self.box.draft["text"], "Does that work for you?")
-                        self.assertEqual(self.box.draft["feedback"], "The praise could be sarcastic.")
-
-    def test_listen_shows_a_delivery_label_when_the_tone_is_uncertain(self):
+        self.pair_box(printer_demo=True)
         self.box.configure_listen(self.box.token, enabled=False)
-        for capture_id, (features, expected) in enumerate((
-            ({}, "Possibly neutral"),
-            ({"pitch_span": 1.2}, "Even pitch"),
-            ({"pitch_span": 3.6}, "Some pitch variation"),
-            ({"pitch_span": 6.2}, "Varied pitch"),
+        for capture_id in range(1, 7):
+            self.audio(capture_id, "That's wonderful.", {})
+            self.assertEqual(self.box.draft["tone_label"], "Possible sarcasm")
+            self.assertEqual(self.box.draft["text"], "Does that work for you?")
+            self.assertIn("After a setback", self.box.draft["feedback"])
+
+    def test_local_listen_shows_tentative_tone_and_a_reason(self):
+        self.box.configure_listen(self.box.token, enabled=False)
+        for capture_id, (source, tone, clue) in enumerate((
+            ("The door is open.", "Possibly neutral", ""),
+            ("We need to leave right now.", "Possibly urgent", "straight away"),
+            ("I was just kidding.", "Possibly playful", "a joke"),
+            ("Thanks for helping.", "Possibly warm", "words of thanks"),
+            ("This is important.", "Possibly serious", "deserves attention"),
+            ("The printer crashed again.", "Possible frustration", "happened again"),
+            ("There's no hurry.", "Possibly neutral", ""),
         ), 1):
-            with self.subTest(features=features):
-                self.audio(capture_id, "The door is open.", features)
-                self.assertEqual(self.bridge.send_state.call_args.args[0]["listen_tone"], expected)
+            with self.subTest(source=source):
+                self.audio(capture_id, source, {"pitch_span": 6.2})
+                packet = self.bridge.send_state.call_args.args[0]
+                self.assertEqual(packet["listen_tone"], tone)
+                self.assertIn(clue, packet["listen_feedback"])
+                self.assertIn("6.2 semitones", packet["explanation"])
+                self.assertEqual(packet["draft"], "")
+
+    def test_hosted_uncertain_tone_uses_the_local_label(self):
+        reply = ListenSuggestion("They say they need to leave immediately.", "", "unclear")
+        with patch("talk_box.request_feedback", return_value=reply):
+            self.audio(1, "We need to leave right now.", {})
+        packet = self.bridge.send_state.call_args.args[0]
+        self.assertEqual(packet["listen_tone"], "Possibly urgent")
+        self.assertEqual(packet["listen_feedback"], reply.feedback)
 
     def test_context_first_keeps_delivery_visible_but_excludes_it_from_both_semantic_paths(self):
         features = {"pitch_span": 1.2, "words_per_second": 1.8}

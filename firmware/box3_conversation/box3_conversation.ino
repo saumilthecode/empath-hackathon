@@ -340,7 +340,7 @@ void drawReading() {
       appendReading("You could ask", draft, true);
       appendReading("What I heard", transcript);
       appendReading("What it might mean", listenFeedback);
-      appendReading("Tone suggestion", listenTone.length() ? listenTone : String("Tone unclear"));
+      appendReading("Tone suggestion", listenTone.length() ? listenTone : String("Possibly neutral"));
       appendReading("How it sounded", explanation);
     } else {
       appendReading(nullptr, reviewing ? draft : source ? transcript : note ? explanation : incoming);

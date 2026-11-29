@@ -313,11 +313,15 @@ int main(int argc, char** argv) {
   review["draft_id"] = "new-review";
   const char* longQuestion = "Which responsibilities, appointments, transportation and documentation expectations changed unexpectedly?";
   review["draft"] = longQuestion;
+  review.remove("listen_tone");
   deliver(review);
   assert(view == View::ListenReview && draftId == "new-review");
   dirty = true;
   tick();
   assert(screenTextBetween(readingTop(), readingBottom()).find(longQuestion) != std::string::npos);
+  assert(std::any_of(readingLines.begin(), readingLines.end(), [](const ReadingLine& line) {
+    return line.text == "Possibly neutral";
+  }));
   snapshot(directory, "listen-long-question");
   tap(Action::Home);
   ready["capture_revision"] = captureRevision;
