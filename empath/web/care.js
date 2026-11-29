@@ -442,7 +442,7 @@ function renderPulse() {
   write("turtle-pulse-help", calibrate.hidden ? "" :
     "Hold your fingertip still while resting, then use the steady reading as your baseline.");
 
-  const sourceLabel = !streaming ? "" : pulse.box_integrated ? "Live G9 sensor" : "Live pulse sensor";
+  const sourceLabel = streaming ? "Live heartrate" : "";
   field("pulse-source-label").hidden = !sourceLabel;
   write("pulse-source-label", sourceLabel);
   field("turtle-pulse-reference").hidden = !hasBaseline;

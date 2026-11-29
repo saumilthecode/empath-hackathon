@@ -11,7 +11,7 @@
 | --- | --- |
 | **Innovation · 5** | Show both directions on one turtle. A student asks what “Let’s wrap up soon” means, then chooses how to ask for a quieter place. The teacher responds and the student says whether the change helped. |
 | **Scalability & feasibility · 5** | Demonstrate a local session with two roles. The sensor-free Mac fallback shows that text, symbols and confirmed sharing work without the turtle. A shared host and replaceable interface give a path to smartphone, smartwatch, assistive toy and dedicated AAC ports. Live mic and movement are visible alongside the optional raw G9 signal and the current check-in decision. |
-| **Presentation & pitch · 5** | Show an unshared draft, then deliberate Share, a concrete accommodation, and the child’s feedback. If showing a usable reading, identify **Live G9 sensor**. [Runbook](DEMO.md) · [Stage script](PITCH.md) |
+| **Presentation & pitch · 5** | Show an unshared draft, then deliberate Share, a concrete accommodation, and the child’s feedback. If showing a usable reading, point to **Live heartrate** on the dashboard. [Runbook](DEMO.md) · [Stage script](PITCH.md) |
 
 ## Devpost draft
 

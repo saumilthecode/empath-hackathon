@@ -19,7 +19,7 @@ The primary stage hardware is the ESP32-S3-BOX-3 with a PulseSensor on **G9 of t
 
 Unplug USB before wiring. On the tested analog PulseSensor, connect grey `S` to Bread `G9`, purple `+` to `3V3`, and blue `−` to `GND`. Verify the labels on the module in hand. Secure the wires so the fingertip can rest lightly on the exposed optical face.
 
-1. Pair the BOX‑3 from **Connect the turtle’s BOX-3** in Quick Words. Confirm that **Live G9 sensor** appears in **Pulse** after enabling private pulse check-ins. Let the fingertip signal settle before choosing **Set resting baseline**.
+1. Pair the BOX‑3 from **Connect the turtle’s BOX-3** in Quick Words. Confirm that **Live heartrate** appears in **Pulse check-ins** after enabling it. Let the fingertip signal settle before choosing **Set resting baseline**.
 2. Check a fresh **Listen** clip and play a **Quick words** phrase. Repeat with the board in the plush pocket. If the mounted sound or sensor contact is unreliable, use the bare BOX‑3 for hands-on checks and the browser’s **Request a check-in** for the demo.
 3. Complete the two-port USB change with the same demo tab open. Repeat with a spare ESP32 plugged in. Confirm the BOX‑3 resumes Listen, Quick Words and the fresh live G9 waveform. [Physical acceptance steps](../hardware/plush-turtle/README.md#usb-recovery-and-mounted-pulse-checks) · [Stage runbook](DEMO.md)
 
