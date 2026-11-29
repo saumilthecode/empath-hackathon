@@ -12,7 +12,7 @@
 - [x] The ten-slide PDF, offline video and paper board passed the stage file check. [Demo preparation](SUTD-HANDOFF.md)
 - [x] A recording refusal stays local and out of later provider context. A private browser choice holds automatic invitations until the wearer finishes with the draft.
 - [x] The pulse window drives the estimated wait. Fixture tests verify that a usable reading above 95 BPM can open a private board without a resting baseline. Pulse samples reach the estimator only after opt-in, and a cached sound measurement cannot satisfy the sound dwell.
-- [x] A steady pulse can offer a private check-in while the mic is muted. Dismissal holds until cooldown and a new episode. Speaking a Quick Words choice during an emerging cue handles that episode.
+- [x] A steady pulse can offer a private check-in while the mic is muted. Dismissal survives USB recovery and holds until cooldown and a new episode. Speaking a Quick Words choice during an emerging cue handles that episode.
 - [x] Context-first turtle Listen keeps pitch-based delivery out of its meaning text. Clear limits remain local. The communication-only wordmark preserves the active caregiver link.
 
 ## Open software checks

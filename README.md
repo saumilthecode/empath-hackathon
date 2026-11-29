@@ -41,7 +41,7 @@ The BOX-3 handles the 320 × 240 touchscreen, microphone, speaker, motion and pu
 
 ### Listen
 
-Listen captures up to eight seconds of 16 kHz mono audio. Local Whisper transcribes the clip. On the Mac, Praat tracks pitch and can measure jitter and shimmer on a clean voiced segment. The audio analysis also measures level, speaking rate, pauses, 13 mel-frequency cepstral coefficients (MFCCs) and spectral flux. The screen separates the original words from the brief review. Tone, interpretation and the suggested question share a 30-word limit. A direct refusal can go through to a review without a follow-up question.
+Listen captures up to eight seconds of 16 kHz mono audio. Local Whisper transcribes the clip. On the Mac, Praat tracks pitch and can measure jitter and shimmer on a clean voiced segment. The audio analysis also measures level, speaking rate, pauses, 13 mel-frequency cepstral coefficients (MFCCs) and spectral flux. The screen keeps the original words available alongside the brief review. For an unfamiliar line, the local fallback quotes a short excerpt. Tone, interpretation and the suggested question share a 30-word limit. A direct refusal can go through to a review without a follow-up question.
 
 Local wording rules work offline. With hosted suggestions enabled, the default sends the transcript and available context, including up to four recent Listen turns. Acoustic-enhanced mode can also send derived audio measurements. Raw audio and pulse readings stay on the Mac and turtle. If the provider times out or a reply fails validation, the screen shows the local fallback. The wearer can cancel during capture or processing. The physical mute switch controls the microphone. [Listen benchmark and pitch investigation](hackathon/LISTEN-ABLATION.md)
 
@@ -61,7 +61,7 @@ On a paired turtle, **Listen provider settings** accepts a compatible endpoint a
 | --- | --- |
 | BOX-3 bench | One-tap speech and a readable Listen review worked. Live G9 pulse was usable in 23 of 24 checks with a steady fingertip. BPM cleared on finger lift, and the same session recovered after a USB port change. |
 | Listen comparison | Nine scripted exchanges held the Whisper transcript fixed across four combinations of context and acoustic evidence. The comparison found an octave error in the earlier tracker on deliberately flat speech. The current default uses Praat. |
-| Software | 111 Python tests passed, including the pulse threshold, dismissal, pulse opt-in and fresh room-sound checks. Chrome and WebKit exercised private drafts, deliberate sharing, caregiver replies, feedback, text reflow and revocation. Both embedded touch-controller fixtures matched 16 screen references, and the BOX-3 firmware compiled. |
+| Software | 112 Python tests passed, including the pulse threshold, USB recovery after dismissal, recording refusals and the short Listen fallback. Chrome and WebKit exercised private drafts, deliberate sharing, caregiver replies, feedback, text reflow and revocation. Both embedded touch-controller fixtures matched 16 screen references, and the BOX-3 firmware compiled. |
 
 The printer scene in the recording uses a preset interpretation for repeat takes. The bench results cover the connected prototype. Mounted audio, pulse contact during ordinary use and evaluation with autistic participants are still open. [Evidence and test commands](hackathon/REVIEW.md) · [Open checks](hackathon/FIX-LIST.md)
 

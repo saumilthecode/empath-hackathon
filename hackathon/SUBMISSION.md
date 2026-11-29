@@ -40,7 +40,7 @@ Co-design a pilot with autistic people and caregivers. Ask whether the caregiver
 
 | Item | Ready when |
 | --- | --- |
-| Presentation | Open the [ten-slide pitch PDF](empath-pitch-offline.pdf) and [paper choice board](emexpress-paper-board.pdf) locally. The owner can edit the [original Canva template](https://www.canva.com/design/DAHcP7-6Eh0/QobrozbIk01wpfgwBtuPrg/edit). Rehearse both slots with the [stage script](PITCH.md). |
+| Presentation | Use the team's chosen Google Slides deck on stage. Keep the [ten-slide backup PDF](empath-pitch-offline.pdf) and [paper choice board](emexpress-paper-board.pdf) available locally. [Stage script](PITCH.md) |
 | Software | Record the exact release, startup command and test results. Launch a clean local room and the text-only fallback on the stage Mac. Keep both role windows ready. [Runbook](DEMO.md) |
 | Hardware | Pack the turtle and BOX‑3 with the G9 optical sensor, spare USB data cables, and paper choice board. Recheck touch, audio and both browser views after the rig is moved. [Staging and evidence](STAGE-CHECK.md) |
 | Evaluation | State which evidence is scripted, which came from a physical bench check, and which is future participant work. Report collected outcomes only. |
@@ -50,6 +50,6 @@ Confirm the current Devpost event link and required fields with the participant 
 
 The choice board uses unmodified [OpenMoji PNGs](../empath/web/care-icons/README.md) under CC BY-SA 4.0. The browser uses Atkinson Hyperlegible Next under the bundled [SIL Open Font License](../empath/web/care-font/OFL.txt). Credit Whisper and other reused dependencies and model assets according to the submission requirements. Record AI help with coding, review and slide preparation if the form asks for it.
 
-Use the [current ten-slide PDF](empath-pitch-offline.pdf) if the form accepts a file. If a URL is required, have the team owner grant the required judge access and check the link while signed out. The Canva editor is private. The [configured source repository](https://github.com/saumilthecode/empath-hackathon) returned HTTP 404 in the earlier anonymous check. Confirm the approved source-sharing route before submitting.
+If the form accepts a file, export the team's chosen deck as a ten-slide PDF. If a URL is required, check judge access to the presentation while signed out. The public source page and commit archive passed an anonymous HTTP check. [Source repository](https://github.com/saumilthecode/empath-hackathon)
 
 The designated team member submits through the confirmed organizer channel and keeps the submission timestamp, confirmation and exact filenames in the release notes.

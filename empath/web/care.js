@@ -103,7 +103,7 @@ function choiceButton(key, need) {
 }
 
 function observationText() {
-  return "The child shared that their pulse changed.";
+  return "The child shared that a pulse reading met a check-in threshold.";
 }
 
 function preferenceText(key) {

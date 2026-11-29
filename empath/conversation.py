@@ -63,10 +63,12 @@ _CLEAR_REPLIES = {
     "yes thank you": "The speaker said yes.",
 }
 _INITIAL_NO = re.compile(r"^(no|nope)(?:\s*[,!.:–—-]|\s+(?:thanks|thank you)\b)")
-_REFUSAL = re.compile(r"^i(?:(?:'d| would) (?:rather|prefer) not| (?:don't|do not) want|"
+_REFUSAL = re.compile(r"^i(?:(?:'d| would) (?:rather|prefer) not| (?:don't|do not) (?:want|consent)|"
                       r"(?:'m| am) not comfortable| (?:won't|will not|(?:can't|cannot) (?:stay|come|go|do it|do that)))\b")
-_STOP = re.compile(r"^(?:please )?(?:stop (?:touching|doing|saying|asking|talking|moving|recording|filming|the|this|that|it)|"
-                   r"(?:don't|do not) (?:touch|ask|move|tell|share|record|take|open|use|turn|follow|interrupt)|leave me alone)\b")
+_STOP = re.compile(r"^(?:(?:can|could|would|will) you )?(?:please,? )?(?:stop (?:touching|doing|saying|asking|"
+                   r"talking|moving|recording|filming|photographing|listening|the|this|that|it)|"
+                   r"(?:don't|do not|not) (?:touch|ask|move|tell|share|"
+                   r"record|film|photograph|listen|take|open|use|turn|follow|interrupt)|leave me alone)\b")
 _COULD_USE = re.compile(r"\bcould use (?:another|some more|a little)\b")
 _INDIRECT = {
     "it's loud in here": ("describing the noise", "asking for a change",

@@ -172,7 +172,8 @@ class CareBoxTest(unittest.TestCase):
 
     def test_box_prompts_on_live_sound_without_a_pulse_or_browser_poll(self):
         self.bridge.snapshot.return_value = {
-            "ready": True, "hardware": {"motion": True, "room_monitor": True, "quick_words": True},
+            "ready": True, "connection_generation": 1,
+            "hardware": {"motion": True, "room_monitor": True, "quick_words": True},
             "motion_mg": 2, "room": {"sound_dbfs": -42.5, "sound_delta_db": 7.5, "status": "live",
                                      "calibrated": True, "observed_at": 100.0},
         }
@@ -196,7 +197,19 @@ class CareBoxTest(unittest.TestCase):
         self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
         with patch("turtle_checkin.monotonic", return_value=104):
             self.event("care_dismiss", checkin_id=self.box.notice_id)
+        self.bridge.snapshot.return_value["ready"] = False
+        with patch("talk_box.monotonic", return_value=105):
+            self.box.update_turtle()
+        self.bridge.snapshot.return_value.update(ready=True, connection_generation=2)
+        with patch("talk_box.monotonic", return_value=110):
+            self.event("ready")
+        for now in (110, 110.5, 111, 111.5):
+            self.bridge.snapshot.return_value["room"]["observed_at"] = now
+            with patch("talk_box.monotonic", return_value=now):
+                self.box.update_turtle()
+        self.assertFalse(self.box.notice_id, "USB recovery should preserve the current dismissal")
         with patch("talk_box.monotonic", return_value=136):
+            self.bridge.snapshot.return_value["room"]["observed_at"] = 136
             self.box.update_turtle()
         self.assertFalse(self.box.notice_id, "a sustained sound episode should stay dismissed")
 

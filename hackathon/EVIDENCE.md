@@ -8,7 +8,7 @@ The paired BOX-3 supplied current microphone level and movement in the operator 
 
 The previous check-in policy and the explicit rules returned the same profile for 173,720 engineering inputs covering mic changes, movement and activity. This comparison checks software behavior. The operating app uses physical sensor readings.
 
-The current build passed 111 Python tests, Chrome Listen and caregiver checks, the WebKit communication-only exchange, and 16 embedded screen references per touch controller. The 95 BPM boundary, unusable contact, dismissal and rearming were exercised with scripted inputs. The unchanged Arduino-ESP32 4.0.0 BOX-3 firmware compiled in the earlier bench pass. The stage checker read the ten-slide deck, backup video, paper board and pilot cards.
+The current build passed 112 Python tests, Chrome Listen and caregiver checks, the WebKit communication-only exchange, and 16 embedded screen references per touch controller. The 95 BPM boundary, unusable contact, and dismissal across USB recovery were exercised with scripted inputs. The unchanged Arduino-ESP32 4.0.0 BOX-3 firmware compiled in the earlier bench pass. The stage checker read the ten-slide backup deck, backup video, paper board and pilot cards.
 
 ## Physical BOX-3 regression check
 

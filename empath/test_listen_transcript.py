@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from box3 import MAX_CAPTURE_BYTES, MAX_LINE_BYTES, SAMPLE_RATE, Capture, _write
 from care_box import CareBoxSession
 from express import ExpressSessions
-from listen_feedback import ListenSuggestion
+from listen_feedback import DISPLAY_WORD_LIMIT, ListenSuggestion, display_word_count
 from talk_box import TalkBox
 from conversation import TEXT_LIMIT
 
@@ -35,7 +35,8 @@ class ListenTranscriptTest(unittest.TestCase):
         for phrase in ("No, thanks.", "Please stop.", "I don’t want to move.", "Do not record me.",
                        "Nope, I'd rather stay here.", "I'd prefer not to discuss it.",
                        "Not today.", "Please don't follow me.", "I'd prefer not to discuss it, is that okay?",
-                       "I won't do that.", "Please don't interrupt me.", "I can't stay late today."):
+                       "I won't do that.", "Please don't interrupt me.", "I can't stay late today.",
+                       "Please don't film me.", "Can you stop recording me?"):
             with self.subTest(phrase=phrase), patch("talk_box.request_feedback") as provider:
                 self.audio(7, phrase, {"level_dbfs": -19, "f0_mean_hz": 370, "pitch_span": 6.5})
                 packet = self.bridge.send_state.call_args.args[0]
@@ -48,13 +49,16 @@ class ListenTranscriptTest(unittest.TestCase):
     def test_direct_recording_refusal_stays_out_of_later_provider_context(self):
         self.audio(1, "The projector is on.", {})
         with patch("talk_box.request_feedback", return_value=None) as provider:
-            self.audio(2, "Please stop recording me.", {"pitch_span": 6.5})
-            self.assertEqual(self.box.draft["source"], "Please stop recording me.")
-            self.assertEqual(self.box.draft["text"], "")
-            self.assertEqual(self.box.draft["tone"], "straightforward")
+            for capture_id, phrase in enumerate((
+                "Please, stop recording me.", "Could you please not film me.", "I do not consent to being recorded.",
+            ), 2):
+                self.audio(capture_id, phrase, {"pitch_span": 6.5})
+                self.assertEqual(self.box.draft["source"], phrase)
+                self.assertEqual(self.box.draft["text"], "")
+                self.assertEqual(self.box.draft["tone"], "straightforward")
             provider.assert_not_called()
-            self.audio(3, "Let's wrap up soon.", {})
-            self.assertEqual(provider.call_args.kwargs["history"], ("The projector is on.", ""))
+            self.audio(5, "Let's wrap up soon.", {})
+            self.assertEqual(provider.call_args.kwargs["history"], ("The projector is on.", "", "", ""))
 
     def test_uncertain_short_replies_cannot_become_hosted_agreement(self):
         for phrase in ("Okay.", "Fine.", "I guess."):
@@ -157,11 +161,22 @@ class ListenTranscriptTest(unittest.TestCase):
             self.assertIn("7.5 semitones", self.box.draft["explanation"])
             self.audio(4, "The door is open.", {"pitch_span": 6.8})
             self.assertEqual(self.box.draft["tone_label"], "Possibly animated")
-            self.assertEqual(self.box.draft["feedback"], "Read their exact words.")
+            self.assertEqual(self.box.draft["feedback"], "They said “The door is open”. The next step is unclear.")
             self.assertIn("6.8 semitones", self.box.draft["explanation"])
             self.audio(5, "It is loud in here.", {"pitch_span": 6.8})
             self.assertEqual(self.box.draft["text"], "Would you like me to change something about the noise?")
             self.assertIn("describing the noise or asking for a change", self.box.draft["feedback"])
+
+    def test_local_fallback_uses_a_short_excerpt_and_keeps_the_full_transcript(self):
+        self.pair_box(listen_mode="context-first")
+        self.box.configure_listen(self.box.token, enabled=False)
+        source = "All the spare folders for the group are still on the table by the far window."
+        self.audio(1, source, {})
+        draft = self.box.draft
+        self.assertEqual(draft["source"], source)
+        self.assertEqual(draft["feedback"], "They said “All the spare folders for the…”. The next step is unclear.")
+        self.assertEqual(draft["text"], "")
+        self.assertLessEqual(display_word_count(draft["tone_label"], draft["feedback"]), DISPLAY_WORD_LIMIT)
 
     def test_local_listen_keeps_clear_questions_and_requests_read_only(self):
         self.box.configure_listen(self.box.token, enabled=False)

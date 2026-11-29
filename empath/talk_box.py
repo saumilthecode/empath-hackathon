@@ -7,7 +7,7 @@ from time import monotonic
 
 from care_box import NOTICE_TEXT, pulse_input, pulse_notice
 from conversation import TEXT_LIMIT, UNMATCHED_CLARIFICATION, assist, clear_reply, is_ambiguous_short_reply
-from listen_feedback import (DISPLAY_WORD_LIMIT, HISTORY_LIMIT, IRONIC_WORDING, STYLE_GUIDANCE, TONE_LABELS,
+from listen_feedback import (DISPLAY_WORD_LIMIT, HISTORY_LIMIT, IRONIC_WORDING, STYLE_GUIDANCE, TONE_LABELS, WORDS,
                              ListenSettings, display_word_count, request_feedback)
 from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, live_checkin
 
@@ -15,7 +15,6 @@ from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH, PrivateCheckIn, li
 LISTEN_REPLY_BUDGET_SECONDS = 9.5
 ACOUSTIC_ENHANCED = "acoustic-enhanced"
 CONTEXT_FIRST = "context-first"
-READ_EXACT_WORDS = "Read their exact words."
 
 
 def last_received(state):
@@ -94,6 +93,14 @@ def local_tone(source, context, features):
     return "unclear", ""
 
 
+def literal_listen_feedback(source):
+    words = list(WORDS.finditer(source))
+    excerpt = source.rstrip(".?!") or source
+    if len(words) > 6:
+        excerpt = source[:words[5].end()] + "…"
+    return f"They said “{excerpt}”. The next step is unclear."
+
+
 def listen_review(result, features, context):
     from cues import literal_sentiment
 
@@ -110,7 +117,7 @@ def listen_review(result, features, context):
         if flat_and_slow:
             return "The words express approval. The delivery leaves the intent open.", ""
         return "The words express approval.", ""
-    return READ_EXACT_WORDS, ""
+    return literal_listen_feedback(result["source"]), ""
 
 
 class TalkBox:
@@ -311,7 +318,7 @@ class TalkBox:
         self.private_notice = self.notice_id = ""
         self.status = ""
         self.quick_words = DEFAULT_QUICK_WORDS
-        self.checkin = PrivateCheckIn()
+        self.checkin.observe("waiting", monotonic())
         self.pulse_display = None
         self.live_decision = self.live_notice = None
 
@@ -627,13 +634,13 @@ class TalkBox:
             if tone == "unclear" and self.listen_mode == CONTEXT_FIRST:
                 tone, _ = local_tone(source, context, features)
             if clue:
-                detailed = clue if feedback == READ_EXACT_WORDS else f"{feedback} {clue}"
+                detailed = f"{feedback} {clue}"
                 if display_word_count(TONE_LABELS[tone], detailed, question) <= DISPLAY_WORD_LIMIT:
                     feedback = detailed
         if display_word_count(question) > 12:
             question = ""
         if display_word_count(TONE_LABELS[tone], feedback, question) > DISPLAY_WORD_LIMIT:
-            feedback = READ_EXACT_WORDS
+            feedback = literal_listen_feedback(source)
         use_ai = settings.enabled and not (printer_demo or direct_reply or is_ambiguous_short_reply(source))
         suggestion = None
         if use_ai:
