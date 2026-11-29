@@ -104,6 +104,12 @@ def verify_care(browser, url, args, evidence):
     quick_words_link.click()
     expect(link).to_have_attribute("href", initial_address)
     expect(draft_text).to_have_value(private_text)
+    if args.communication_only:
+        wordmark = child.locator(".wordmark")
+        expect(wordmark).to_have_attribute("href", "#quick-words-title")
+        wordmark.click()
+        expect(link).to_have_attribute("href", initial_address)
+        expect(draft_text).to_have_value(private_text)
     assert public_view(initial_address) == {"active": True, "message": None, "response": None, "context": "unknown",
                                             "caregiver_observation": "", "feedback": None}
 
@@ -140,6 +146,33 @@ def verify_care(browser, url, args, evidence):
         expect(link).to_be_hidden()
         child.get_by_role("button", name="Too loud", exact=True).click()
         expect(child.get_by_role("button", name="Share my message")).to_be_disabled()
+        pulse_state = {"state": "streaming", "quality": "gathering", "pulse_bpm": None,
+                       "baseline_bpm": None, "samples": [1500, 1510], "bpm_wait_seconds": 7}
+        status_url = url + "/api/care/status"
+
+        def pulse_status(route):
+            response = route.fetch()
+            result = response.json()
+            result.update(pulse_reading=pulse_state, pulse_notice="sound",
+                          pulse_observation_available=pulse_state["quality"] == "stable")
+            route.fulfill(response=response, json=result)
+
+        child.route(status_url, pulse_status)
+        try:
+            timing = child.locator("#turtle-pulse-timing")
+            expect(timing).to_have_text("About 7 s left with steady contact.")
+            expect(child.locator("#checkin")).to_be_hidden()
+            pulse_state["bpm_wait_seconds"] = 3
+            expect(timing).to_have_text("About 3 s left with steady contact.")
+            pulse_state.update(quality="adjust", bpm_wait_seconds=None)
+            expect(child.locator("#turtle-pulse-status")).to_have_text("Waiting for steady fingertip contact.")
+            expect(timing).to_have_text("Allow about 10 seconds with steady fingertip contact.")
+            pulse_state.update(quality="stable", pulse_bpm=75)
+            expect(child.locator("#turtle-pulse-value")).to_have_text("75 BPM")
+            expect(timing).to_be_hidden()
+        finally:
+            child.unroute(status_url, pulse_status)
+        expect(child.locator("#turtle-pulse-status")).to_have_text("Connect a pulse sensor to start.")
         child.get_by_role("button", name="Clear draft").click()
         expect(child.locator("#checkin")).to_be_hidden()
         sensor.bring_to_front()

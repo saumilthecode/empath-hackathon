@@ -332,7 +332,10 @@ class RequestHandler(BaseHTTPRequestHandler):
         return owner_update("share", text, details=details, include_observation=body.get("include_checkin") is True)
 
     def care_pulse_notice(self):
-        return pulse_notice(self.server.pulse.snapshot()) if self.server.pulse is not None else None
+        if self.server.pulse is None:
+            return None
+        reading = self.server.pulse.snapshot()
+        return pulse_notice(reading, absolute=reading["box_integrated"])
 
     def apply_turtle_notice(self, owner, state):
         live = self.server.care_box.live_status(owner)
@@ -343,9 +346,10 @@ class RequestHandler(BaseHTTPRequestHandler):
             if reading is None:
                 notice = None
             else:
-                names = ("state", "box_integrated", "quality", "pulse_bpm", "baseline_bpm", "samples")
+                names = ("state", "box_integrated", "quality", "pulse_bpm", "baseline_bpm", "samples", "bpm_wait_seconds")
                 state["pulse_reading"] = {name: reading[name] for name in names}
         state["pulse_notice"] = notice
+        state["pulse_observation_available"] = bool(reading and pulse_notice(reading, absolute=reading["box_integrated"]))
         state["emsense"] = sense_diagnostics(decision, notice, reading, enabled=state["pulse_enabled"],
                                              context=state["context"])
         if live is None:

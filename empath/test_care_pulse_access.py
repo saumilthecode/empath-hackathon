@@ -96,22 +96,34 @@ class CarePulseAccessTest(unittest.TestCase):
         self.assertEqual(self.request("/api/pulse")[1]["pulse_bpm"], 102)
 
     def test_turtle_clears_display_and_blocks_other_sessions_sensor_input(self):
+        def pulse_packet():
+            return next(record[0] for record, _ in reversed(self.box.bridge.send_state.call_args_list)
+                        if record[0]["state"] == "pulse_status")
+
         link = self.box.sessions.pulse_link(self.second)
         stream = object()
         link.feed_box(stream, "/dev/cu.fixture", 1000, [(0, 1500)])
-        self.assertEqual(self.request("/api/pulse")[1]["samples"], [1500])
+        self.assertEqual(self.request("/api/pulse")[1]["samples"], [])
+        with patch("talk_box.monotonic", return_value=99):
+            self.box.update_turtle()
+        self.assertEqual(pulse_packet()["bpm"], 0)
+        self.assertEqual(self.care(self.second, "pulse", enabled=True)[0], 200)
+        link.feed_box(stream, "/dev/cu.fixture", 1050, [(0, 1500)])
+        self.assertEqual(self.care(self.second, "status")[1]["pulse_reading"]["samples"], [1500])
+        self.assertGreater(self.care(self.second, "status")[1]["pulse_reading"]["bpm_wait_seconds"], 0)
         self.seed_pulse()
         with patch("talk_box.monotonic", return_value=100):
             self.box.update_turtle()
-        self.assertEqual(self.box.bridge.send_state.call_args.args[0]["bpm"], 102)
+        self.assertEqual(pulse_packet()["bpm"], 102)
 
+        self.assertEqual(self.care(self.second, "pulse", enabled=False)[0], 200)
         self.assertEqual(self.care(self.first, "pulse", enabled=True)[0], 200)
         link.feed_box(stream, "/dev/cu.fixture", 1100, [(0, 3000)])
         self.assertEqual(self.care(self.first, "status")[1]["pulse_reading"]["samples"], [])
         self.seed_pulse()
         with patch("talk_box.monotonic", return_value=101):
             self.box.update_turtle()
-        packet = self.box.bridge.send_state.call_args.args[0]
+        packet = pulse_packet()
         self.assertEqual((packet["state"], packet["source"], packet["bpm"], packet["baseline_bpm"]),
                          ("pulse_status", "", 0, 0))
 
@@ -122,7 +134,7 @@ class CarePulseAccessTest(unittest.TestCase):
         box.monitor_room = True
         sensors = box.bridge.snapshot.return_value
         sensors.update(motion_mg=4, room={"status": "live", "sound_dbfs": -49.2, "sound_delta_db": 0.8,
-                                          "baseline_dbfs": -50, "calibrated": True})
+                                          "baseline_dbfs": -50, "calibrated": True, "observed_at": 101})
         clock = 101
         with patch("talk_box.monotonic", side_effect=lambda: clock):
             def tick():
@@ -130,8 +142,10 @@ class CarePulseAccessTest(unittest.TestCase):
                 return self.care(self.second, "status")[1]["emsense"]
 
             self.assertFalse(tick()["offered"])
-            clock += 1.3
-            state = tick()
+            for _ in range(3):
+                clock += 0.5
+                sensors["room"]["observed_at"] = clock
+                state = tick()
             self.assertEqual((state["offered"], state["action"], state["inputs"]["activity"]["value"]),
                              (True, "general", "unknown"))
             self.assertNotIn("active play", state["reason"])
@@ -152,3 +166,56 @@ class CarePulseAccessTest(unittest.TestCase):
             self.assertEqual((state["offered"], state["action"], state["inputs"]["sound"]["dbfs"]),
                              (False, "waiting", None))
             self.assertIn("audio", state["reason"])
+            sensors["room"]["status"] = "muted"
+            sensors["motion_mg"] = None
+            self.pulse.pulse_bpm = 91
+            for _ in range(4):
+                clock += 0.5
+                state = tick()
+            self.assertEqual((state["offered"], state["action"]), (True, "general"))
+            sensors.update(motion_mg=4, room={"status": "live", "sound_delta_db": 9, "calibrated": True})
+            for _ in range(4):
+                clock += 0.5
+                sensors["room"]["observed_at"] = clock
+                tick()
+            result = self.care(self.second, "status")[1]
+            self.assertEqual(result["pulse_notice"], "sound")
+            self.assertTrue(result["pulse_observation_available"])
+            viewer = self.server.express.owners[self.second]
+            self.assertIsNone(self.server.express.view(viewer, care=True)["message"])
+            self.assertEqual(self.care(self.second, "share", need="too_loud", include_checkin=True)[0], 200)
+            self.assertEqual(self.server.express.view(viewer, care=True)["message"]["observation"], "pulse")
+
+    def test_pulse_above_95_opens_a_private_checkin_without_a_baseline(self):
+        self.assertEqual(self.care(self.second, "pulse", enabled=True)[0], 200)
+        self.seed_pulse()
+        self.pulse.baseline_bpm = None
+        self.pulse.support_reason = None
+        clock = 101
+        with patch("talk_box.monotonic", side_effect=lambda: clock), patch("turtle_checkin.monotonic", side_effect=lambda: clock):
+            for bpm, quality, expected in ((95, "stable", False), (96, "adjust", False), (96, "stable", True)):
+                self.pulse.pulse_bpm, self.pulse.quality = bpm, quality
+                for _ in range(4):
+                    clock += 0.5
+                    self.box.update_turtle()
+                self.assertEqual(bool(self.box.notice_id), expected)
+            state = self.care(self.second, "status")[1]
+            self.assertEqual(state["pulse_notice"], "pulse")
+            self.assertIn("95 BPM", state["emsense"]["reason"])
+            self.assertTrue(self.box.notice_id)
+            self.assertIsNone(self.server.express.view(self.server.express.owners[self.second], care=True)["message"])
+            self.assertEqual(self.care(self.second, "dismiss-pulse")[0], 200)
+            for _ in range(4):
+                clock += 0.5
+                self.box.update_turtle()
+            self.assertIsNone(self.care(self.second, "status")[1]["pulse_notice"])
+            self.assertFalse(self.box.notice_id)
+            self.pulse.pulse_bpm = 95
+            for elapsed in (1, 30):
+                clock += elapsed
+                self.box.update_turtle()
+            self.pulse.pulse_bpm = 96
+            for _ in range(4):
+                clock += 0.5
+                self.box.update_turtle()
+            self.assertTrue(self.box.notice_id)

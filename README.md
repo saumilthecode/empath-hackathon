@@ -14,7 +14,7 @@ We built EMpath for both moments. It gives autistic people two tools on the same
 
 **EMsense and Quick Words help me tell someone what I need.** Tap **Too loud** and the turtle says “It’s too loud for me.” If the wearer wants the message on the caregiver’s screen, they choose **Share to Mac → Share**. The teacher can offer a quieter table, and the student can say **That helped** or **Still need help**.
 
-A sustained change in room sound or a usable pulse rise can offer a private check-in. **Not now** dismisses it and starts a 30-second pause on automatic prompts. The wearer can still open Quick Words and reach **All words**, whose tiles stay in the same order. A fixed-order setting is also available for the short board.
+A sustained change in room sound, a usable pulse reading above 95 BPM, or a sustained rise from a resting baseline can offer a private check-in. **Not now** dismisses it and starts a 30-second pause on automatic prompts. The wearer can still open Quick Words and reach **All words**, whose tiles stay in the same order. A fixed-order setting is also available for the short board.
 
 ![Turtle check-in screen with Too loud, Break, Somewhere quiet, Headphones, Not now and All words](hackathon/pitch-assets/check-in.png)
 
@@ -47,9 +47,9 @@ Local wording rules work offline. With hosted suggestions enabled, the default s
 
 ### EMsense
 
-The accelerometer measures movement of the turtle. The microphone reports relative room sound in dBFS between recordings and playback. An optional fingertip PulseSensor on **Bread G9** supplies optical pulse samples. The wearer opts in to pulse check-ins and sets a resting baseline while contact is steady. If contact becomes unreliable, the graph can still show raw ADC values while BPM stays blank.
+The accelerometer measures movement of the turtle. The microphone reports relative room sound in dBFS between recordings and playback. An optional fingertip PulseSensor on **Bread G9** supplies optical pulse samples. The wearer opts in to pulse check-ins and can set a resting baseline while contact is steady. The dashboard estimates the wait for a first BPM reading as it gathers samples. If contact becomes unreliable, the graph can still show raw ADC values while BPM stays blank.
 
-EMsense applies rules to live sound, movement, optional pulse and the shared activity. A check-in can suggest four words for the current situation. In a louder room those might include **Too loud** and **Headphones**. The wearer can decline or open the full board themselves. The caregiver sees a request after the wearer chooses to share it. [Live sensing and bench results](hackathon/EVIDENCE.md)
+EMsense applies rules to live sound, movement, optional pulse and the shared activity. A usable turtle reading that stays above 95 BPM can open a private check-in, including when the mic is muted. A check-in can suggest four words for the current situation. In a louder room those might include **Too loud** and **Headphones**. The wearer can decline or open the full board themselves. The caregiver sees a request after the wearer chooses to share it. [Live sensing and bench results](hackathon/EVIDENCE.md)
 
 ## Optional Listen settings
 
@@ -61,7 +61,7 @@ On a paired turtle, **Listen provider settings** accepts a compatible endpoint a
 | --- | --- |
 | BOX-3 bench | One-tap speech and a readable Listen review worked. Live G9 pulse was usable in 23 of 24 checks with a steady fingertip. BPM cleared on finger lift, and the same session recovered after a USB port change. |
 | Listen comparison | Nine scripted exchanges held the Whisper transcript fixed across four combinations of context and acoustic evidence. The comparison found an octave error in the earlier tracker on deliberately flat speech. The current default uses Praat. |
-| Software | 109 Python tests passed. Chrome and WebKit exercised private drafts, deliberate sharing, caregiver replies, feedback, text reflow and revocation. Both embedded touch-controller fixtures matched 16 screen references, and the BOX-3 firmware compiled. |
+| Software | 111 Python tests passed, including the pulse threshold, dismissal, pulse opt-in and fresh room-sound checks. Chrome and WebKit exercised private drafts, deliberate sharing, caregiver replies, feedback, text reflow and revocation. Both embedded touch-controller fixtures matched 16 screen references, and the BOX-3 firmware compiled. |
 
 The printer scene in the recording uses a preset interpretation for repeat takes. The bench results cover the connected prototype. Mounted audio, pulse contact during ordinary use and evaluation with autistic participants are still open. [Evidence and test commands](hackathon/REVIEW.md) · [Open checks](hackathon/FIX-LIST.md)
 

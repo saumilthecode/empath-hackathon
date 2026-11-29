@@ -135,13 +135,13 @@ function restoreNavigationDraft() {
 }
 
 function privateInteraction() {
-  const editing = selected === "other" && (document.activeElement === field("custom-message") ||
-    state?.message?.need !== "other" || state.message.text !== draftText());
-  return editing || clipPhase !== "idle" || Boolean(utterance);
+  const editing = selected === "other" && document.activeElement === field("custom-message");
+  const pendingChoice = selected && (state?.message?.need !== selected || state.message.text !== draftText());
+  return editing || pendingChoice || clipPhase !== "idle" || Boolean(utterance);
 }
 
 function hasPulseObservation() {
-  return state?.pulse_notice === "pulse";
+  return state?.pulse_observation_available === true;
 }
 
 function sameAsShared(text, message) {
@@ -257,7 +257,7 @@ async function useClip() {
 function renderChild() {
   const notice = privateInteraction() ? null : state?.pulse_notice;
   const pulseCheckin = Boolean(notice);
-  const observationAvailable = Boolean(notice) && hasPulseObservation();
+  const observationAvailable = hasPulseObservation();
   const activePrompt = manualCheckin || pulseCheckin;
   field("checkin").hidden = !activePrompt;
   field("request-checkin").dataset.invited = String(activePrompt);
@@ -267,7 +267,7 @@ function renderChild() {
   const prompt = soundCheckin ? "Would a quieter place help?" : "What would help?";
   write("checkin-text", prompt);
   const reason = soundCheckin ? "The turtle picked up more room sound." :
-    notice === "pulse" ? "Your pulse stayed above your resting baseline." : "";
+    notice === "pulse" ? "The turtle picked up a higher pulse reading." : "";
   field("checkin-reason").hidden = !reason;
   write("checkin-reason", reason);
   write("checkin-narration", activePrompt ? `Private check-in. ${prompt}` : "");
@@ -460,6 +460,13 @@ function renderPulse() {
   else if (streaming && samples.length) status = "Collecting a steady pulse…";
   else if (streaming) status = "Place your fingertip on the sensor and hold still.";
   write("turtle-pulse-status", status);
+  const timing = field("turtle-pulse-timing");
+  const gathering = streaming && pulse.quality === "gathering" && samples.length > 0;
+  const adjusting = streaming && pulse.quality === "adjust";
+  const wait = gathering ? pulse.bpm_wait_seconds : null;
+  timing.hidden = !gathering && !adjusting;
+  write("turtle-pulse-timing", Number.isInteger(wait) ? `About ${wait} s left with steady contact.` :
+    "Allow about 10 seconds with steady fingertip contact.");
   const graph = field("turtle-pulse-graph");
   graph.hidden = samples.length < 2;
   field("turtle-pulse-adc").hidden = !samples.length;
@@ -474,7 +481,7 @@ function renderRoomSensors() {
   const live = box.room_enabled === true;
   const available = box.ready && box.hardware?.motion && box.hardware.room_monitor;
   field("room-monitor").disabled = busy || !reachable || !available;
-  write("room-monitor", live ? "Stop live sound and motion" : "Use live sound and motion");
+  write("room-monitor", live ? "Stop room sound monitoring" : "Use room sound monitoring");
   field("room-calibrate").hidden = !live;
   field("room-calibrate").disabled = busy || !reachable || !available;
 }
@@ -910,6 +917,7 @@ async function init() {
           micAvailable = pulseAvailable && !!navigator.mediaDevices?.getUserMedia &&
             !!window.AudioContext && !!window.AudioWorkletNode;
           field("bench-link").hidden = !pulseAvailable;
+          if (!pulseAvailable) document.querySelector(".wordmark").href = "#quick-words-title";
           renderChild();
           if (field("operator-tools").open && pulseAvailable && !connection) void mutation("status");
           if (pulseAvailable && location.hash === "#turtle-pulse" && document.activeElement === document.body) {

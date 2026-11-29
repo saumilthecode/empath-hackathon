@@ -1,17 +1,24 @@
 """Connect BOX-3 Listen, Quick Words and pulse to the caregiver session."""
 
-from turtle_checkin import DEFAULT_QUICK_WORDS, QUICK_SPEECH
+from turtle_checkin import DEFAULT_QUICK_WORDS, PULSE_CHECKIN_BPM, QUICK_SPEECH
 
 
-def pulse_notice(pulse):
-    if pulse.get("support_reason") == "baseline" and pulse.get("state") == "streaming" and pulse.get("quality") == "stable":
+def pulse_over_limit(pulse):
+    return (pulse.get("state") == "streaming" and pulse.get("quality") == "stable"
+            and not pulse.get("stale") and (pulse.get("pulse_bpm") or 0) > PULSE_CHECKIN_BPM)
+
+
+def pulse_notice(pulse, *, absolute=False):
+    if (absolute and pulse_over_limit(pulse)) or (
+        pulse.get("support_reason") == "baseline" and pulse.get("state") == "streaming" and pulse.get("quality") == "stable"
+    ):
         return "pulse"
     return None
 
 
 NOTICE_TEXT = {
     "sound": "The room got louder.",
-    "pulse": "Your pulse changed.",
+    "pulse": "Would you like a check-in?",
 }
 
 
@@ -37,12 +44,14 @@ def sense_diagnostics(decision, notice, pulse, *, enabled, context):
     }
     words = DEFAULT_QUICK_WORDS
     action = "general" if notice else "waiting"
-    model = "Pulse baseline gate" if enabled else "Manual check-in"
+    model = "Pulse check-in rules" if enabled else "Manual check-in"
+    pulse_reason = (f"A usable pulse estimate above {PULSE_CHECKIN_BPM} BPM prompted a private check-in."
+                    if pulse_over_limit(pulse or {}) else "A sustained pulse rise prompted a general private check-in.")
     reason = "Manual check-in is available."
-    if notice:
-        reason = "A usable pulse estimate stayed above the resting baseline."
+    if notice == "pulse":
+        reason = pulse_reason
     elif enabled:
-        reason = "Waiting for a sustained pulse rise above a usable resting baseline."
+        reason = f"Waiting for a usable reading above {PULSE_CHECKIN_BPM} BPM or a sustained rise from baseline."
 
     if decision:
         if enabled and pulse and "pulse_input" in decision:
@@ -59,7 +68,7 @@ def sense_diagnostics(decision, notice, pulse, *, enabled, context):
         if notice == "sound" or (notice == "pulse" and action == "sound"):
             reason = "Higher room sound prompted a private offer of quieter words."
         elif notice == "pulse":
-            reason = "A sustained pulse rise prompted a general private check-in."
+            reason = pulse_reason
         elif decision.get("draft_busy"):
             reason = "A private draft is open. Automatic check-ins are paused."
         elif sound_status == "paused":
@@ -88,7 +97,7 @@ class TurtlePulseLink:
             self.pulse.feed_box(stream, port, tick, batch)
             return True
 
-        if not self.sessions.access_pulse(self.owner, ingest, allow_unclaimed=True):
+        if not self.sessions.access_pulse(self.owner, ingest):
             self.detach_box(stream)
 
     def detach_box(self, stream):
@@ -140,7 +149,7 @@ class CareBoxSession:
             publish(self.pulse.snapshot())
             return True
 
-        if self.pulse is None or not self.sessions.access_pulse(owner, publish_reading, allow_unclaimed=True):
+        if self.pulse is None or not self.sessions.access_pulse(owner, publish_reading):
             publish({})
 
     def leave_feedback(self, owner, response_id, feedback):

@@ -173,7 +173,8 @@ class CareBoxTest(unittest.TestCase):
     def test_box_prompts_on_live_sound_without_a_pulse_or_browser_poll(self):
         self.bridge.snapshot.return_value = {
             "ready": True, "hardware": {"motion": True, "room_monitor": True, "quick_words": True},
-            "motion_mg": 2, "room": {"sound_dbfs": -42.5, "sound_delta_db": 7.5, "status": "live", "calibrated": True},
+            "motion_mg": 2, "room": {"sound_dbfs": -42.5, "sound_delta_db": 7.5, "status": "live",
+                                     "calibrated": True, "observed_at": 100.0},
         }
         with patch("talk_box.monotonic", return_value=100):
             self.event("ready")
@@ -182,28 +183,50 @@ class CareBoxTest(unittest.TestCase):
         self.assertFalse(self.box.notice_id)
         with patch("talk_box.monotonic", return_value=101.4):
             self.box.update_turtle()
+        self.assertFalse(self.box.notice_id, "one reading cannot sustain an invitation")
+        for now in (101.75, 102.25, 102.75, 103.25):
+            self.bridge.snapshot.return_value["room"]["observed_at"] = now
+            with patch("talk_box.monotonic", return_value=now):
+                self.box.update_turtle()
         decision, notice = self.box.live_status(self.owner)
         self.assertEqual(notice, "sound")
         self.assertFalse(decision["pulse_raised"])
         self.assertEqual(self.bridge.send_state.call_args.args[0]["quick_words"],
                          ("too_loud", "break", "quiet_place", "headphones"))
         self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
-        with patch("turtle_checkin.monotonic", return_value=102):
+        with patch("turtle_checkin.monotonic", return_value=104):
             self.event("care_dismiss", checkin_id=self.box.notice_id)
         with patch("talk_box.monotonic", return_value=136):
             self.box.update_turtle()
         self.assertFalse(self.box.notice_id, "a sustained sound episode should stay dismissed")
 
+    def test_proactive_quick_word_handles_a_loud_episode_before_an_invitation(self):
+        room = {"sound_delta_db": 9, "status": "live", "calibrated": True, "observed_at": 100}
+        self.bridge.snapshot.return_value = {"ready": True, "hardware": {}, "motion_mg": 3, "room": room}
+        self.box.monitor_room = True
+        with patch("talk_box.monotonic", return_value=100), patch("turtle_checkin.monotonic", return_value=100):
+            self.box.update_turtle()
+            with patch("box3.synthesize_quick_pcm", return_value=b"\0\0"):
+                self.event("quick_speak", key="too_loud")
+            self.event("share", draft_id=self.box.draft["id"])
+        for now in (100.5, 101.0, 101.5):
+            room["observed_at"] = now
+            with patch("talk_box.monotonic", return_value=now):
+                self.box.update_turtle()
+        self.assertFalse(self.box.notice_id)
+
 
 class TurtlePolicyTest(unittest.TestCase):
     def test_waiting_for_fresh_inputs_clears_prompt_and_restarts_dwell(self):
         gate = PrivateCheckIn()
-        self.assertIsNone(gate.observe("sound", 1))
-        self.assertEqual(gate.observe("sound", 2.3), "sound")
-        self.assertIsNone(gate.observe("waiting", 2.4))
-        self.assertIsNone(gate.observe("sound", 10))
-        self.assertIsNone(gate.observe("sound", 11))
-        self.assertEqual(gate.observe("sound", 11.3), "sound")
+        self.assertIsNone(gate.observe("sound", 1, measured_at=1))
+        self.assertIsNone(gate.observe("sound", 2.3, measured_at=1))
+        self.assertIsNone(gate.observe("sound", 3, measured_at=3))
+        self.assertIsNone(gate.observe("sound", 3.5, measured_at=3.5))
+        self.assertIsNone(gate.observe("sound", 4, measured_at=4))
+        self.assertEqual(gate.observe("sound", 4.5, measured_at=4.5), "sound")
+        self.assertIsNone(gate.observe("waiting", 4.6))
+        self.assertIsNone(gate.observe("sound", 10, measured_at=10))
 
     def test_missing_stale_and_uncalibrated_inputs_do_not_rank_from_old_values(self):
         for status, calibrated, motion in (("paused", True, 2), ("muted", True, 2),
@@ -227,15 +250,17 @@ class TurtlePolicyTest(unittest.TestCase):
 
     def test_new_episode_rearms_after_quiet_and_cooldown(self):
         checkin = PrivateCheckIn()
-        self.assertIsNone(checkin.observe("sound", 1))
-        self.assertEqual(checkin.observe("sound", 3), "sound")
+        self.assertIsNone(checkin.observe("sound", 1, measured_at=1))
+        self.assertIsNone(checkin.observe("sound", 1.8, measured_at=1.8))
+        self.assertEqual(checkin.observe("sound", 2.6, measured_at=2.6), "sound")
         checkin.dismiss(4)
-        self.assertIsNone(checkin.observe("sound", 40))
+        self.assertIsNone(checkin.observe("sound", 40, measured_at=40))
         self.assertIsNone(checkin.observe("none", 41))
         self.assertIsNone(checkin.observe("none", 45))
         self.assertIsNone(checkin.observe("waiting", 46))
-        self.assertIsNone(checkin.observe("sound", 47))
-        self.assertEqual(checkin.observe("sound", 49), "sound")
+        self.assertIsNone(checkin.observe("sound", 47, measured_at=47))
+        self.assertIsNone(checkin.observe("sound", 47.8, measured_at=47.8))
+        self.assertEqual(checkin.observe("sound", 48.6, measured_at=48.6), "sound")
 
 
 class BoxBridgeTest(unittest.TestCase):

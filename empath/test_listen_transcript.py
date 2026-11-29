@@ -34,7 +34,8 @@ class ListenTranscriptTest(unittest.TestCase):
     def test_clear_refusal_stays_literal_and_skips_provider(self):
         for phrase in ("No, thanks.", "Please stop.", "I don’t want to move.", "Do not record me.",
                        "Nope, I'd rather stay here.", "I'd prefer not to discuss it.",
-                       "Not today.", "Please don't follow me.", "I'd prefer not to discuss it, is that okay?"):
+                       "Not today.", "Please don't follow me.", "I'd prefer not to discuss it, is that okay?",
+                       "I won't do that.", "Please don't interrupt me.", "I can't stay late today."):
             with self.subTest(phrase=phrase), patch("talk_box.request_feedback") as provider:
                 self.audio(7, phrase, {"level_dbfs": -19, "f0_mean_hz": 370, "pitch_span": 6.5})
                 packet = self.bridge.send_state.call_args.args[0]
@@ -47,8 +48,10 @@ class ListenTranscriptTest(unittest.TestCase):
     def test_direct_recording_refusal_stays_out_of_later_provider_context(self):
         self.audio(1, "The projector is on.", {})
         with patch("talk_box.request_feedback", return_value=None) as provider:
-            self.audio(2, "Please don't record me.", {})
-            self.assertEqual(self.box.draft["source"], "Please don't record me.")
+            self.audio(2, "Please stop recording me.", {"pitch_span": 6.5})
+            self.assertEqual(self.box.draft["source"], "Please stop recording me.")
+            self.assertEqual(self.box.draft["text"], "")
+            self.assertEqual(self.box.draft["tone"], "straightforward")
             provider.assert_not_called()
             self.audio(3, "Let's wrap up soon.", {})
             self.assertEqual(provider.call_args.kwargs["history"], ("The projector is on.", ""))
@@ -145,7 +148,6 @@ class ListenTranscriptTest(unittest.TestCase):
             self.assertEqual(self.box.draft["feedback"], "The words express approval.")
             self.assertEqual(self.box.draft["feedback_source"], "fallback")
             self.assertIn("1.2 semitones", self.box.draft["explanation"])
-
             self.audio(2, "The printer failed.", {})
             self.audio(3, "That's great.", {"pitch_span": 7.5, "words_per_second": 4.2})
             self.assertEqual(provider.call_args.kwargs["features"], {})
@@ -153,6 +155,13 @@ class ListenTranscriptTest(unittest.TestCase):
             self.assertEqual(self.box.draft["text"], "Does that work for you?")
             self.assertIn("previous turn mentioned a problem", self.box.draft["feedback"])
             self.assertIn("7.5 semitones", self.box.draft["explanation"])
+            self.audio(4, "The door is open.", {"pitch_span": 6.8})
+            self.assertEqual(self.box.draft["tone_label"], "Possibly animated")
+            self.assertEqual(self.box.draft["feedback"], "Read their exact words.")
+            self.assertIn("6.8 semitones", self.box.draft["explanation"])
+            self.audio(5, "It is loud in here.", {"pitch_span": 6.8})
+            self.assertEqual(self.box.draft["text"], "Would you like me to change something about the noise?")
+            self.assertIn("describing the noise or asking for a change", self.box.draft["feedback"])
 
     def test_local_listen_keeps_clear_questions_and_requests_read_only(self):
         self.box.configure_listen(self.box.token, enabled=False)

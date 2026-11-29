@@ -115,10 +115,11 @@
 
         <details class="care-settings care-pulse" id="turtle-pulse" hidden>
           <summary id="turtle-pulse-title">Pulse check-ins</summary>
-          <p id="pulse-privacy" class="care-hint">The turtle can check in if your pulse stays higher than usual. You choose what to share.</p>
+          <p id="pulse-privacy" class="care-hint">A steady turtle reading above 95 BPM or a rise from your resting baseline can offer a check-in. You choose what to share.</p>
           <p id="turtle-pulse-value" hidden></p>
           <p id="pulse-source-label" class="care-hint" hidden></p>
           <p id="turtle-pulse-status" class="care-hint" role="status" tabindex="-1"></p>
+          <p id="turtle-pulse-timing" class="care-hint" hidden></p>
           <div class="care-buttons" id="turtle-pulse-controls">
             <button type="button" class="secondary-button" id="pulse-toggle" aria-describedby="pulse-privacy">Enable pulse check-ins</button>
             <a id="pulse-setup-link" href="#sensor-setup" hidden>Sensor setup</a>
@@ -185,9 +186,9 @@
         </details>
         <details class="care-settings" id="room-sensors" hidden>
           <summary>Live room sensors</summary>
-          <p class="care-hint">Room sensing uses microphone levels and turtle movement. Tap <strong>Listen</strong> to record speech.</p>
+          <p class="care-hint">The turtle reports movement while connected. Room sound monitoring adds microphone levels for check-ins. Tap <strong>Listen</strong> to record speech.</p>
           <div class="care-buttons">
-            <button type="button" class="secondary-button" id="room-monitor" disabled>Use live sound and motion</button>
+            <button type="button" class="secondary-button" id="room-monitor" disabled>Use room sound monitoring</button>
             <button type="button" class="secondary-button" id="room-calibrate" hidden>Reset quiet baseline</button>
           </div>
         </details>

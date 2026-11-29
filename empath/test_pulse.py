@@ -137,9 +137,14 @@ class PulseRecordTests(unittest.TestCase):
                 tick = (0xFFFFFFF0 + 10 * last) & 0xFFFFFFFF
                 batch = [(10 * (last - i), int(values[i])) for i in range(first, last + 1)]
                 reader.feed_box(connection, "turtle", tick, batch)
+                if first == 0:
+                    self.assertEqual(reader.snapshot()["bpm_wait_seconds"], 10)
+                if first == 480:
+                    self.assertEqual(reader.snapshot()["bpm_wait_seconds"], 5)
             current = reader.snapshot()
             self.assertEqual(current["quality"], "stable")
             self.assertAlmostEqual(current["pulse_bpm"], 75, delta=2)
+            self.assertIsNone(current["bpm_wait_seconds"])
             self.assertTrue(reader.set_baseline())
 
             clock += 1
@@ -148,6 +153,7 @@ class PulseRecordTests(unittest.TestCase):
             self.assertEqual(paused["baseline_bpm"], current["pulse_bpm"])
             self.assertEqual(paused["samples"], [])
             self.assertTrue(paused["stale"])
+            self.assertIsNone(paused["bpm_wait_seconds"])
 
     def test_unusable_estimate_cannot_calibrate_or_trigger_a_prompt(self):
         reader = PulseReader()

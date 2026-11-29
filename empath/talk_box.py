@@ -246,14 +246,14 @@ class TalkBox:
             self.monitor_room = enabled
             self.room_renewal = monotonic()
             if not enabled or recalibrate:
-                self.checkin = PrivateCheckIn()
+                self.checkin.observe("waiting")
                 self.live_decision = self.live_notice = None
                 state = self.sessions.action(token, "status")
                 self._set_private_notice(state, "", DEFAULT_QUICK_WORDS)
 
     def live_status(self, token):
         with self.lock:
-            if not self.bridge or self.token != token or not self.monitor_room:
+            if not self.bridge or self.token != token:
                 return None
             return self.live_decision, self.live_notice
 
@@ -271,26 +271,28 @@ class TalkBox:
                 return
             if sensors.get("hardware", {}).get("pulse"):
                 self.sessions.publish_pulse_display(self.token, self._publish_pulse_display)
-            if not self.monitor_room:
-                return
-            if now - self.room_renewal >= 1:
+            if self.monitor_room and now - self.room_renewal >= 1:
                 self.bridge.set_room_monitor(True)
                 self.room_renewal = now
             state = self.sessions.action(self.token, "sensing")
             if not state["active"]:
                 return
             pulse = self.sessions.pulse_reading(self.token)
-            pulse_event = pulse_notice(pulse)
+            pulse_event = pulse_notice(pulse, absolute=True)
+            pulse_signal = pulse_input(pulse, state["pulse_enabled"])
             context = state["context"]
             room = sensors["room"] or {"sound_dbfs": None, "sound_delta_db": None, "calibrated": False, "status": "waiting"}
+            pulse_only = room["status"] != "paused" and pulse_signal["status"] == "stable"
             decision = live_checkin(raised=pulse_event == "pulse", motion_mg=sensors["motion_mg"],
-                                    room=room, playing=context == "play", noisy=context == "noisy")
+                                    room=room, playing=context == "play", noisy=context == "noisy",
+                                    allow_pulse_only=pulse_only)
             # A saved Listen review can be revisited. An unshared expressive draft still belongs to its author.
             draft_busy = bool(self.draft and not self.draft.get("listen"))
-            invitation = self.checkin.observe("waiting" if draft_busy else decision["action"], now)
+            measured_at = now if decision["action"] == "general" else room.get("observed_at")
+            invitation = self.checkin.observe("waiting" if draft_busy else decision["action"], now, measured_at=measured_at)
             self.live_decision = {**decision, "pulse_bpm": pulse.get("pulse_bpm"),
                                   "pulse_baseline": pulse.get("baseline_bpm"),
-                                  "pulse_input": pulse_input(pulse, state["pulse_enabled"]),
+                                  "pulse_input": pulse_signal,
                                   "activity": context,
                                   "motion_status": sensors.get("motion_status"),
                                   "draft_busy": draft_busy,
@@ -364,13 +366,9 @@ class TalkBox:
         with self.lock:
             if not self.bridge or self.token != token or not self.notice_id:
                 return False
-            if self.monitor_room:
-                self.checkin.dismiss()
-                self.live_notice = None
-            elif not self.sessions.dismiss_checkin(token):
-                return False
-            if self.monitor_room:
-                self.sessions.dismiss_checkin(token)
+            self.checkin.dismiss()
+            self.live_notice = None
+            self.sessions.dismiss_checkin(token)
             self.status = "Check-in dismissed."
             self._set_private_notice(self.sessions.action(token, "status"), "", self.quick_words)
             return True
@@ -493,7 +491,8 @@ class TalkBox:
                 speech = QUICK_SPEECH.get(event["key"])
                 if not speech:
                     return
-                self.dismiss_checkin(token)
+                if not self.dismiss_checkin(token) and self.checkin.candidate in ("sound", "general"):
+                    self.checkin.dismiss()
                 self.finish_draft(bridge, token, speech, speech, "Say it again or share it.")
             elif event.get("target") is None and not speech:
                 speech = incoming
@@ -624,7 +623,9 @@ class TalkBox:
             question, tone = "Does that work for you?", "sarcastic"
         else:
             feedback, question = listen_review(result, semantic_features, context)
-            tone, clue = local_tone(source, context, features)
+            tone, clue = local_tone(source, context, semantic_features)
+            if tone == "unclear" and self.listen_mode == CONTEXT_FIRST:
+                tone, _ = local_tone(source, context, features)
             if clue:
                 detailed = clue if feedback == READ_EXACT_WORDS else f"{feedback} {clue}"
                 if display_word_count(TONE_LABELS[tone], detailed, question) <= DISPLAY_WORD_LIMIT:

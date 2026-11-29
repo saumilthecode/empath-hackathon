@@ -22,7 +22,7 @@ The student can choose **Quick words → Too loud** to speak through the turtle.
 
 ## Primary stage exchange on the turtle
 
-1. The teacher says “Let’s wrap up soon.” The student taps **Listen**, asks them to repeat it, and taps **Done**. Read the first question. Swipe through the full transcript and optional tone. The student can choose **Ask aloud** or leave the review. The teacher answers “You have two minutes.” If the clip takes too long, cancel and show slide 3.
+1. The teacher says “Let’s wrap up soon.” The student taps **Listen**, asks them to repeat it, and taps **Done**. The tone suggestion appears at the top. Swipe for the full transcript and the question. The student can choose **Ask aloud** or leave the review. The teacher answers “You have two minutes.” If the clip takes too long, cancel and show the earlier screen render on slide 4.
 2. The teacher shares **Noisy classroom** on the caregiver screen. The student selects **Quick words → Too loud** on the turtle, using **All words** if needed. Listeners nearby can hear the chosen phrase. Pause with the caregiver browser still waiting. The student selects **Share to Mac → Share**.
 3. The teacher reads the shared message, selects **Offer a quieter space**, and invites the student to the quieter table. The student chooses **Feedback → Hear reply → That helped**. The browser’s **End sharing** clears the projection. The student can also ask for more help.
 4. Use slide 7 for the sensor explanation. With the adult role-player’s consent, show the live raw G9 waveform and the signal-quality status. If the contact is unsteady, the plot remains useful for setup and the BPM stays blank. Continue with **Check in** if the automatic invitation takes too long.

@@ -1,10 +1,11 @@
 from collections import deque
+from math import ceil
 import threading
 import time
 
 from serial.tools.list_ports import comports
 
-from pulse_signal import estimate_pulse
+from pulse_signal import MIN_WINDOW_SECONDS, estimate_pulse
 
 
 BOX_PULSE_SOURCE = "BOX-3 GPIO9"
@@ -47,6 +48,10 @@ class PulseReader:
         with self.lock:
             now = time.monotonic()
             self._expire_box_signal_locked(now)
+            bpm_wait_seconds = None
+            if self.window and self.quality == "gathering":
+                window_seconds = self.window[-1][0] - self.window[0][0]
+                bpm_wait_seconds = max(1, ceil(max(MIN_WINDOW_SECONDS - window_seconds, self.next_estimate - now)))
             return {
                 "state": self.state, "samples": list(self.samples),
                 "source": self.source, "port": self.port, "pulse_bpm": self.pulse_bpm,
@@ -54,6 +59,7 @@ class PulseReader:
                 "box_available": self.box_port is not None,
                 "box_integrated": self.source == BOX_PULSE_SOURCE,
                 "stale": self.source == BOX_PULSE_SOURCE and now - self.box_last_input > BOX_SIGNAL_TIMEOUT,
+                "bpm_wait_seconds": bpm_wait_seconds,
             }
 
     def feed_box(self, stream, port, tick, batch):

@@ -225,6 +225,7 @@ class BoxBridge:
                 room = connection.room_sound.snapshot()
                 if connection.room_status and now - connection.room_status[0] < 2:
                     room["status"] = connection.room_status[1]
+                    room["observed_at"] = connection.room_status[0]
                 else:
                     room.update(sound_dbfs=None, sound_delta_db=None, status="stale" if connection.room_status else "waiting")
             return {
