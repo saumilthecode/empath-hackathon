@@ -16,7 +16,11 @@ class ListenTranscriptTest(unittest.TestCase):
         self.sessions = ExpressSessions()
         self.room = self.sessions.create(care=True)
         self.transcribe = Mock()
-        self.box = TalkBox(CareBoxSession(self.sessions, {"actions": {}}, {}), self.transcribe, {}, transcript_limit=160)
+        self.pair_box()
+
+    def pair_box(self, **options):
+        self.box = TalkBox(CareBoxSession(self.sessions, {"actions": {}}, {}), self.transcribe, {},
+                           transcript_limit=160, **options)
         self.bridge = self.box.bridge = Mock()
         self.bridge.is_current_event.return_value = True
         self.box.token = self.room["owner"]
@@ -56,6 +60,28 @@ class ListenTranscriptTest(unittest.TestCase):
         self.assertEqual(self.box.draft["text"], "What time do you mean by “later”?")
         self.audio(3, "Let's wrap up soon.", {})
         self.assertEqual(self.box.draft["text"], "Should I stop now or finish this part?")
+
+    def test_context_first_keeps_delivery_visible_but_excludes_it_from_both_semantic_paths(self):
+        features = {"pitch_span": 1.2, "words_per_second": 1.8}
+        with patch("talk_box.request_feedback", return_value=None) as provider:
+            self.audio(1, "That's great.", features)
+            self.assertEqual(provider.call_args.kwargs["features"], features)
+            self.assertEqual(self.box.draft["text"], "Does that work for you?")
+
+            self.pair_box(listen_mode="context-first")
+            self.audio(1, "That's great.", features)
+            self.assertEqual(provider.call_args.kwargs["features"], {})
+            self.assertEqual(self.box.draft["feedback"], "The words express approval.")
+            self.assertEqual(self.box.draft["feedback_source"], "fallback")
+            self.assertIn("1.2 semitones", self.box.draft["explanation"])
+
+            self.audio(2, "The printer failed.", {})
+            self.audio(3, "That's great.", {"pitch_span": 7.5, "words_per_second": 4.2})
+            self.assertEqual(provider.call_args.kwargs["features"], {})
+            self.assertEqual(provider.call_args.kwargs["history"], ("That's great.", "The printer failed."))
+            self.assertEqual(self.box.draft["text"], "Does that work for you?")
+            self.assertIn("previous turn mentioned a problem", self.box.draft["feedback"])
+            self.assertIn("7.5 semitones", self.box.draft["explanation"])
 
     def test_unfamiliar_indirect_request_is_tentatively_explained_offline(self):
         self.box.configure_listen(self.box.token, enabled=False)

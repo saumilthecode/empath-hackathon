@@ -12,6 +12,8 @@ from turtle_checkin import DEMO_BASELINE_BPM, DEFAULT_QUICK_WORDS, QUICK_SPEECH,
 
 
 LISTEN_REPLY_BUDGET_SECONDS = 9.5
+ACOUSTIC_ENHANCED = "acoustic-enhanced"
+CONTEXT_FIRST = "context-first"
 
 
 def last_received(state):
@@ -35,6 +37,10 @@ def describe_delivery(features):
     if silence >= 320:
         cues.append(f"There was a quiet gap of about {silence / 1000:.1f} seconds.")
     return " ".join(cues) or "The clip did not give a clear reading of the delivery."
+
+
+def listen_semantic_features(features, mode):
+    return features if mode == ACOUSTIC_ENHANCED else {}
 
 
 def listen_review(result, features, context):
@@ -65,7 +71,8 @@ def listen_review(result, features, context):
 class TalkBox:
     """Attach a USB BOX-3 to one participant at a time."""
 
-    def __init__(self, sessions, transcribe, phrases, *, transcript_limit=None, listen_settings=None):
+    def __init__(self, sessions, transcribe, phrases, *, transcript_limit=None, listen_settings=None,
+                 listen_mode=ACOUSTIC_ENHANCED):
         self.sessions = sessions
         self.transcribe = transcribe
         self.phrases = phrases
@@ -81,6 +88,7 @@ class TalkBox:
         self.voice = None
         self.listen_defaults = listen_settings or ListenSettings()
         self.listen_settings = self.listen_defaults
+        self.listen_mode = listen_mode
         self.listen_preference = ""
         self.listen_history = deque(maxlen=HISTORY_LIMIT)
         self.listen_worker = None
@@ -573,7 +581,8 @@ class TalkBox:
             history = tuple("" if clear_reply(turn) else turn for turn in self.listen_history)
         source = result["source"]
         features = signal.get("delivery", {})
-        feedback, question = listen_review(result, features, context)
+        semantic_features = listen_semantic_features(features, self.listen_mode)
+        feedback, question = listen_review(result, semantic_features, context)
         delivery = describe_delivery(features)
         feedback_source = "local"
         direct_reply = clear_reply(source)
@@ -586,7 +595,7 @@ class TalkBox:
         suggestion = None
         if use_ai:
             reply, _ = last_received(state)
-            feedback_request = partial(request_feedback, settings, transcript=source, features=features,
+            feedback_request = partial(request_feedback, settings, transcript=source, features=semantic_features,
                                        history=history, reply=reply, activity=state.get("activity"), preference=preference)
             suggestion = self._listen_job(bridge, cancelled, deadline, "listen_worker", feedback_request)
         with self.lock:

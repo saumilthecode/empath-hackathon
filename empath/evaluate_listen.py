@@ -12,7 +12,7 @@ import wave
 from conversation import assist, clear_reply
 from cues import words
 from server import SAMPLE_RATE, load_caption_model, transcribe_box
-from talk_box import describe_delivery, listen_review
+from talk_box import ACOUSTIC_ENHANCED, CONTEXT_FIRST, describe_delivery, listen_review, listen_semantic_features
 
 
 CASES = Path(__file__).with_name("listen-ablation-cases.json")
@@ -44,7 +44,7 @@ def flatten_pitch(pcm):
     return np.rint(samples * 32768).clip(-32768, 32767).astype("<i2").tobytes()
 
 
-def capture(model, lock, clip, source, rate, flattened):
+def capture(model, lock, clip, source, rate, flattened, *, pitch_method):
     with TemporaryDirectory() as folder:
         aiff = Path(folder) / "synthetic.aiff"
         run(["say", "-v", "Samantha", "-r", str(rate), "-o", aiff, source], check=True)
@@ -55,7 +55,7 @@ def capture(model, lock, clip, source, rate, flattened):
     with wave.open(str(clip), "wb") as recording:
         recording.setparams((1, 2, SAMPLE_RATE, 0, "NONE", "not compressed"))
         recording.writeframes(pcm)
-    transcript, signal = transcribe_box(model, lock, pcm, analyze_delivery=True)
+    transcript, signal = transcribe_box(model, lock, pcm, analyze_delivery=True, pitch_method=pitch_method)
     return {"transcript": transcript, "script_words_match": words(transcript) == words(source),
             "audio": str(clip), "pcm_sha256": sha256(pcm).hexdigest(), "synthetic_rate_wpm": rate,
             "pitch_flattened": flattened, "signal": signal}
@@ -64,19 +64,21 @@ def capture(model, lock, clip, source, rate, flattened):
 def local_results(transcript, prior, features):
     outputs = {}
     for name, include_prior, include_audio in CONDITIONS:
+        mode = ACOUSTIC_ENHANCED if include_audio else CONTEXT_FIRST
         evidence = {"transcript": transcript, "prior_transcript": prior if include_prior else "",
-                    "features": features if include_audio else {}}
+                    "features": listen_semantic_features(features, mode)}
         summary = question = None
         if transcript:
             wording = assist("clarify", transcript, evidence["prior_transcript"])
             summary, question = listen_review(wording, evidence["features"], evidence["prior_transcript"])
-        outputs[name] = {"evidence": evidence, "source": "Local review" if transcript else "ASR empty",
+        outputs[name] = {"evidence": evidence, "listen_inference": mode,
+                         "source": "Local review" if transcript else "ASR empty",
                          "summary": summary, "question": question or None,
-                         "delivery_description": describe_delivery(evidence["features"]) if evidence["features"] else None}
+                         "delivery_description": describe_delivery(features) if features else None}
     return outputs
 
 
-def local_run(model_path, output):
+def local_run(model_path, output, *, pitch_method):
     fixture = CASES.read_bytes()
     spec = json.loads(fixture)
     model = load_caption_model(str(model_path.resolve(strict=True)))
@@ -88,7 +90,8 @@ def local_run(model_path, output):
     def recorded(name, words, rate, flattened=False):
         key = (words, rate, flattened)
         if key not in recordings:
-            recordings[key] = capture(model, lock, clips / f"{name}.wav", words, rate, flattened)
+            recordings[key] = capture(model, lock, clips / f"{name}.wav", words, rate, flattened,
+                                      pitch_method=pitch_method)
         return recordings[key]
 
     rows = []
@@ -99,7 +102,8 @@ def local_run(model_path, output):
         rows.append({"case": case, "speech": speech, "prior": prior, "conditions": outputs})
     return {"schema": "empath-listen-ablation-v1", "fixture_sha256": sha256(fixture).hexdigest(),
             "stimulus": spec["stimulus"], "engine": "Local Whisper and EMpath rules",
-            "model_path": str(model_path), "provider": "Disabled", "scoring": spec["scoring"], "rows": rows}
+            "model_path": str(model_path), "pitch_method": pitch_method, "provider": "Disabled",
+            "scoring": spec["scoring"], "rows": rows}
 
 
 def hosted_run(path):
@@ -134,10 +138,12 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--model", type=Path, help="Local Whisper model file for offline processing.")
     source.add_argument("--hosted-from", type=Path, help="Opt in to send the existing scripted evidence to the configured provider.")
+    parser.add_argument("--pitch-method", choices=("legacy", "praat"), default="legacy",
+                        help="Pitch estimator for local recording analysis.")
     parser.add_argument("--out", type=Path, required=True, help="Destination for the complete JSON report.")
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    report = local_run(args.model, args.out) if args.model else hosted_run(args.hosted_from)
+    report = local_run(args.model, args.out, pitch_method=args.pitch_method) if args.model else hosted_run(args.hosted_from)
     args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
     print(f"Wrote {len(report['rows'])} cases and {len(CONDITIONS)} conditions to {args.out}")
 

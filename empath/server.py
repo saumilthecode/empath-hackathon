@@ -20,7 +20,7 @@ from conversation import assist
 from express import ExpressSessions
 from listen_feedback import ListenSettings
 from natural_voice import VOICE_PRESETS
-from talk_box import TalkBox
+from talk_box import ACOUSTIC_ENHANCED, TalkBox
 from talk_sessions import INVITE_SECONDS, MESSAGE_LIMIT, TalkSessions
 from turtle_checkin import DEFAULT_QUICK_WORDS, DEMO_BASELINE_BPM, SCENES, rehearsal_checkin
 
@@ -667,7 +667,7 @@ def prepare_box_pcm(pcm):
     return np.clip(audio * gain, -1, 1), metrics
 
 
-def transcribe_box(model, lock, pcm, *, analyze_delivery=False):
+def transcribe_box(model, lock, pcm, *, analyze_delivery=False, pitch_method="legacy"):
     if model is None:
         raise ValueError("Start the full EMpath app for BOX-3 microphone input.")
     audio, signal = prepare_box_pcm(pcm)
@@ -677,7 +677,7 @@ def transcribe_box(model, lock, pcm, *, analyze_delivery=False):
     if transcript and analyze_delivery:
         from listen_acoustics import listen_acoustics
 
-        signal["delivery"] = listen_acoustics(audio, transcript, recorded_rms=signal["rms"])
+        signal["delivery"] = listen_acoustics(audio, transcript, recorded_rms=signal["rms"], pitch_method=pitch_method)
     return transcript, signal
 
 
@@ -829,12 +829,15 @@ def main(*, pulse_factory=None, default_port=8765, demo_fusion=False):
         server.express = ExpressSessions()
         server.talk = TalkSessions()
         transcribe_clip = partial(transcribe_box, model, server.inference_lock)
+        pitch_method = os.environ.get("EMPATH_LISTEN_PITCH", "legacy")
+        listen_mode = os.environ.get("EMPATH_LISTEN_INFERENCE", ACOUSTIC_ENHANCED)
         server.talk_box = TalkBox(server.talk, transcribe_clip, BOX_PHRASES)
         clear_invitation = pulse.clear_private_invitation if pulse is not None else None
         server.care_box = TalkBox(CareBoxSession(server.express, CARE_OPTIONS, BOX_PHRASES, pulse=pulse,
                                                 clear_invitation=clear_invitation),
-                                  partial(transcribe_clip, analyze_delivery=True), BOX_PHRASES, transcript_limit=160,
-                                  listen_settings=ListenSettings.from_environment())
+                                  partial(transcribe_clip, analyze_delivery=True, pitch_method=pitch_method),
+                                  BOX_PHRASES, transcript_limit=160, listen_settings=ListenSettings.from_environment(),
+                                  listen_mode=listen_mode)
         suffix = "/communicate (communication only)" if args.communication_only else ""
         try:
             with companion_listener(args.companion_bind, args.companion_port, server.talk, server.talk_box.sync) as origin:

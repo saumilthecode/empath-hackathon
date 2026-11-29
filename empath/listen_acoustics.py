@@ -7,6 +7,11 @@ import numpy as np
 from cues import SAMPLE_RATE, audio_features, words
 
 
+PITCH_FLOOR_HZ = 75
+PITCH_CEILING_HZ = 450
+MIN_VOICED_SECONDS = 0.20
+
+
 @lru_cache(maxsize=1)
 def mel_projection():
     # 26 triangular HTK mel filters over the 512-point spectrum.
@@ -50,7 +55,7 @@ def cycle_perturbation(samples):
         from parselmouth.praat import call
     except ImportError:
         return missing
-    pitch_min, pitch_max = 75, 450
+    pitch_min, pitch_max = PITCH_FLOOR_HZ, PITCH_CEILING_HZ
     min_period, max_period = 1 / pitch_max, 1 / pitch_min
     try:
         sound = parselmouth.Sound(samples, sampling_frequency=SAMPLE_RATE)
@@ -60,7 +65,7 @@ def cycle_perturbation(samples):
         periods = np.diff(points)
         boundaries = np.flatnonzero((periods < min_period) | (periods > max_period)) + 1
         runs = np.split(points, boundaries)
-        usable = [run for run in runs if len(run) >= 12 and run[-1] - run[0] >= 0.20]
+        usable = [run for run in runs if len(run) >= 12 and run[-1] - run[0] >= MIN_VOICED_SECONDS]
         if not usable:
             return missing
         run = max(usable, key=lambda part: part[-1] - part[0])
@@ -73,11 +78,41 @@ def cycle_perturbation(samples):
             "shimmer_local_pct": round(float(shimmer * 100), 3) if np.isfinite(shimmer) else None}
 
 
-def listen_acoustics(samples, transcript, *, recorded_rms=None):
+def praat_pitch_summary(samples, *, clipped):
+    missing = dict(pitch_span=None, f0_mean_hz=None, f0_sd_hz=None, f0_slope_hz_per_second=None)
+    if clipped or len(samples) < MIN_VOICED_SECONDS * SAMPLE_RATE:
+        return missing
+    try:
+        import parselmouth
+    except ImportError:
+        return missing
+    try:
+        sound = parselmouth.Sound(samples, sampling_frequency=SAMPLE_RATE)
+        track = sound.to_pitch_ac(pitch_floor=PITCH_FLOOR_HZ, pitch_ceiling=PITCH_CEILING_HZ)
+    except parselmouth.PraatError:
+        return missing
+    frequency = track.selected_array["frequency"]
+    voiced = frequency > 0
+    if np.count_nonzero(voiced) * track.dt < MIN_VOICED_SECONDS:
+        return missing
+    pitches = frequency[voiced]
+    low, high = np.percentile(pitches, [15, 85])
+    times = track.xs()[voiced]
+    centered = times - times.mean()
+    slope = np.dot(centered, pitches - pitches.mean()) / np.dot(centered, centered)
+    return {"pitch_span": round(float(12 * np.log2(high / low)), 1),
+            "f0_mean_hz": round(float(pitches.mean()), 1),
+            "f0_sd_hz": round(float(pitches.std()), 1),
+            "f0_slope_hz_per_second": round(float(slope), 1)}
+
+
+def listen_acoustics(samples, transcript, *, recorded_rms=None, pitch_method="legacy"):
     samples = np.asarray(samples)
     delivery = audio_features(samples, len(words(transcript)), recorded_rms=recorded_rms)
+    clipped = bool(samples.size and np.mean(np.abs(samples) >= 0.985) >= 0.01)
+    if pitch_method == "praat":
+        delivery.update(praat_pitch_summary(samples, clipped=clipped))
     summary = spectrum_summary(samples)
-    perturbation = (cycle_perturbation(samples) if delivery["f0_mean_hz"] is not None and
-                    np.mean(np.abs(samples) >= 0.985) < 0.01 else
+    perturbation = (cycle_perturbation(samples) if delivery["f0_mean_hz"] is not None and not clipped else
                     {"jitter_local_pct": None, "shimmer_local_pct": None})
     return {**delivery, **summary, **perturbation}

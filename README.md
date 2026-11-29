@@ -58,7 +58,7 @@ The [SUTD handoff](hackathon/SUTD-HANDOFF.md) lists the verified software checks
 
 Listen measures F0 mean, spread and slope, RMS, speaking rate, pauses, 13 MFCC summaries, spectral flux, and local jitter and shimmer from usable voiced sections. Praat-based jitter and shimmer measurements are optional in the offline recovery runtime. [Praat jitter](https://praat.org/manual/Voice_2__Jitter.html) · [Praat shimmer](https://praat.org/manual/Voice_3__Shimmer.html)
 
-The four-condition comparison reports what happened when context and measured acoustics were added to the same transcript. It covers local rules and the optional provider. [Listen comparison](hackathon/LISTEN-ABLATION.md)
+The four-condition comparison covers local rules and the optional provider. It includes the pitch investigation and launch settings for an opt-in context-first rehearsal. [Listen comparison](hackathon/LISTEN-ABLATION.md)
 
 The turtle puts the clarification question first. Swipe for the transcript, delivery notes and any tentative tone suggestion. The review labels whether it used AI, a local suggestion or a fallback. The tone label, AI suggestion and question together fit within 30 words. Treat a possible reading as something to check with the speaker.
 

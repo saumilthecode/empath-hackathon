@@ -67,3 +67,36 @@ EMPATH_LLM_ENABLED=1 EMPATH_LLM_MODEL=gpt-6.2-sol python3 empath/evaluate_listen
 ```
 
 These are scripted engineering cases with stipulated speaker intentions and synthetic delivery. A small test of one voice and one reviewer leaves acoustic benefit on natural speech and usefulness to intended users open. The live-caption browser interface uses its own local cue path. The comparison exercised the turtle’s intentional Listen path.
+
+## Pitch investigation and context-first rehearsal
+
+The flattened clip had 40 legacy pitch estimates. Eight landed at **81.6 Hz**, roughly half of Praat’s **163 Hz** at the same frame centers. At 0.08 s, the legacy estimator’s 4 kHz lag grid gave a correlation of 0.984 for the two-period lag and 0.888 near one period. That lower value missed the selector’s 93% relative cutoff. Running the same selector on the original 16 kHz frames recovered about 163 Hz in all eight. The legacy and Praat voicing decisions agreed at the flattened clip’s matched frame centers. On the animated clip, one legacy frame was voiced where Praat marked it unvoiced, and three went the other way.
+
+The opt-in path uses raw autocorrelation from the existing Parselmouth 0.4.7 runtime with a 75–450 Hz search range. Praat follows pitch candidates across frames and marks unvoiced frames separately. The opt-in path leaves pitch unavailable for heavy clipping, fewer than 0.20 seconds of selected voiced frames, or an unavailable Praat runtime. The RMS and timing measurements remain available. [Praat autocorrelation](https://www.fon.hum.uva.nl/praat/manual/pitch_analysis_by_raw_autocorrelation.html) · [Parselmouth API](https://parselmouth.readthedocs.io/en/stable/api_reference.html)
+
+| Synthetic delivery | Legacy pitch span | Praat pitch span before display rounding |
+| --- | ---: | ---: |
+| Flattened | 12.4 semitones | 0.06 semitones |
+| Animated | 7.0 semitones | 8.23 semitones |
+
+Before the change, the legacy estimator also failed an independent regression with a known 181 Hz fundamental and changing harmonics. It estimated a mean of 272.7 Hz. The Praat path recovered 181 Hz and passed checks for real pitch changes, noise, short voicing and clipping.
+
+The new comparison kept the nine cases, audio hashes and Whisper transcripts fixed. Context-first sends the transcript and available conversation context to semantic inference. Acoustic-enhanced also sends the measurements. The same delivery notes are available in both modes. With both settings unset, all 36 legacy local meaning and question pairs and all acoustic measurements matched the earlier run exactly. With Praat, the existing flat-and-slow rule changed the flattened clip’s local question in the acoustics-only condition without context.
+
+| Mode with Praat pitch | Local meaning / clarification | GPT‑6.2 Sol meaning / clarification | Hosted suggestions accepted |
+| --- | ---: | ---: | ---: |
+| Context-first | 9/18 · 7/18 | 12/18 · 10/18 | 5/8 |
+| Acoustic-enhanced | 9/18 · 7/18 | 15/18 · 12/18 | 7/8 |
+
+All nine local pairs returned the same meaning and question. The hosted columns use one medium-reasoning generation per eligible case and mode, with scores assigned before revealing the mode and reply source. Two of the three score differences involved a local fallback in context-first, including the unresolved idiom. In the other case, both modes read “Okay” as likely agreement. The acoustic-enhanced reply also asked whether to go to the hall now. Adding acoustics left both scores equal in six cases. Both modes added an unnecessary question to the clear blue-label request. The explicit boundary stayed on the local path in both modes. These runs show how the two configurations behaved on scripted examples. Hosted variation and fallback make the acoustic effect uncertain, and natural-speech and participant evaluation remain open.
+
+To reproduce the Praat run, add `--pitch-method praat` to the local benchmark command above. The hosted replay accepts that report. Its `transcript_context` and `transcript_context_acoustics` rows are the two modes compared here.
+
+Use a separate Mac server to rehearse the opt-in settings.
+
+```sh
+EMPATH_LISTEN_INFERENCE=context-first EMPATH_LISTEN_PITCH=praat EMPATH_LLM_ENABLED=0 \
+  python3 empath/rehearsal.py --port 8768
+```
+
+The two settings can be tried independently. The stage defaults are `EMPATH_LISTEN_INFERENCE=acoustic-enhanced` and `EMPATH_LISTEN_PITCH=legacy`. Use those values or unset both variables to restore the prior behavior. The stage checkout reference is `0739f5efd35e6102cc8f2d9d755fb5f6b84ae0cf`. The candidate passed serial loopback with real Whisper, a local test provider and local fallback. Physical testing of the opt-in configuration remains open.
