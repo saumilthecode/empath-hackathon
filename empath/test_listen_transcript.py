@@ -107,7 +107,7 @@ class ListenTranscriptTest(unittest.TestCase):
                     self.assertEqual(self.box.draft["tone_label"], tone)
                     if printer_demo:
                         self.assertEqual(self.box.draft["text"], "Does that work for you?")
-                        self.assertIn("scripted", self.box.draft["feedback"])
+                        self.assertEqual(self.box.draft["feedback"], "The praise could be sarcastic.")
 
     def test_listen_shows_a_delivery_label_when_the_tone_is_uncertain(self):
         self.box.configure_listen(self.box.token, enabled=False)

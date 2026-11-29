@@ -601,7 +601,7 @@ class TalkBox:
         direct_reply = clear_reply(source)
         printer_demo = is_printer_demo_exchange(source, context, rehearsal=self.printer_demo)
         if printer_demo:
-            feedback = ("In the scripted printer scene, the praise could be sarcastic." if self.printer_demo
+            feedback = ("The praise could be sarcastic." if self.printer_demo
                         else "The positive reply follows a reported problem.")
             question, tone = "Does that work for you?", "sarcastic"
         else:
