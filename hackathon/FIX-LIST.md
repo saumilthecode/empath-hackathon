@@ -6,6 +6,7 @@
 - [x] Listen uses specific local wording questions in the browser and on the turtle. Recognized clear requests, offers and timing questions lead to a read-only review. The wearer keeps the original transcript.
 - [x] The turtle's Somewhere quiet and Headphones phrases keep their exact wording through Share and offer quieter-space support to the caregiver.
 - [x] Recordings, playback, private drafts and dismissal gate automatic invitations. Sharing requires a confirmation. The wearer can hide a message or end the session.
+- [x] The two-role browser rehearsal covered a mismatched accommodation, a private correction, a revised share and feedback on the second offer. [Wrong-offer rehearsal](DEMO.md#when-the-first-offer-misses)
 - [x] A verified serial identity recovers beside a spare ESP32 in an emulated port change. Operator tools show actual pulse ADC counts, relative sound and movement. Pulse BPM clears when contact is unusable.
 - [x] Praat pitch and context-first Listen are independently configurable. The existing stage configuration is documented for rollback. [Listen evidence](LISTEN-ABLATION.md)
 - [x] The ten-slide PDF, offline video and paper board passed the stage file check. [Demo preparation](SUTD-HANDOFF.md)

@@ -16,7 +16,7 @@ Use two consenting adult teammates to play the student and teacher. Introduce th
 
 | Clock | Screen | Speaker and operator |
 | --- | --- | --- |
-| 0:00–0:20 | 1 · EMpath | Introduce the team and hold up the prototype. “Our turtle helps a student ask what someone means, then say what would help. Two of us will act out the exchange.” |
+| 0:00–0:20 | 1 · EMpath | Introduce the team and hold up the prototype. “For some autistic students, access to speech changes during the day. EMpath gives a student and teacher another way to check what each person means and try an adjustment.” |
 | 0:20–0:40 | 2 · A classroom, two questions | The teacher says, “Let’s wrap up soon.” The student wants a finish time and a quieter place to work. |
 | 0:40–0:55 | 3 · One turtle, two tools | Point out Listen and Quick Words. Hold up the physical unit alongside the labeled plush design reference. |
 | 0:55–1:38 | 4 · Listen | The student taps **Listen**, the teacher repeats the line, and the student taps **Done**. Review the question. Ask it aloud and have the teacher confirm, “You have two minutes.” |
@@ -24,12 +24,14 @@ Use two consenting adult teammates to play the student and teacher. Introduce th
 | 1:50–3:15 | 6 · Quick Words and caregiver view | Teacher shares **Noisy classroom**. Show the caregiver window waiting. Tap **Quick Words → Too loud** on the BOX‑3. Open **All Words** if needed. After the phrase plays, choose **Share to Mac → Share**. The teacher offers a quieter place. The student chooses **Hear reply**, then **That helped**. End sharing. |
 | 3:15–3:55 | 7 · A private check-in | “The turtle measures room sound and movement. A fingertip sensor can add pulse if the student opts in. EMsense can offer a choice privately. The student can dismiss it or open the board any time.” |
 | 3:55–4:12 | 8 · What changes | Point out one difference from a caption or a sensor alert. The student gets a question they can ask or a check-in they control. |
-| 4:12–4:45 | 9 · Where it can run | “Today we have one BOX‑3 turtle and a Mac, with a browser fallback that works without the turtle. The teacher sees only what the student chose to share. Phones, watches, other toys and AAC devices are future ports. Next we’ll check fit and how useful the exchange is.” |
+| 4:12–4:45 | 9 · Where it can run | “Today we have one USB-connected BOX‑3 and a Mac. The browser board can send a request silently. On the turtle, Quick Words plays through the speaker. The caregiver screen shows the student's confirmed requests. We’ll compare the experience with the student’s usual tools.” |
 | 4:45–5:00 | 10 · Back to the classroom | Repeat the student’s question about a quieter place and thank the judges. Open the two-minute Q&A. |
 
 **Time cuts.** If Listen is still processing at 1:30, cancel and use slide 4. Begin the caregiver exchange by 1:50. If the physical handoff stalls for ten seconds, use **Check in → Choose a message** in the browser. If projection or the app fails, narrate the [25-second recorded rehearsal](empath-demo-backup.mp4) or use slide 6. Reach the sensor explanation on slide 7 by 3:15.
 
 Slide 3 labels the plush as a design reference. Slides 4 and 6 show firmware and browser captures. Slide 7 explains the live sensor inputs and the wearer’s choices. The small timing figure on slide 9 measures browser propagation after Share on one Mac. [Bench and timing evidence](EVIDENCE.md)
+
+For a short second exchange, show the student correcting an offer that missed what they needed. [When the first offer misses](DEMO.md#when-the-first-offer-misses)
 
 ### Final round
 

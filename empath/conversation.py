@@ -21,7 +21,7 @@ _IDIOMS = (
 )
 _TIMING = re.compile(
     r"\b(?:as soon as (?:you|we) can|as soon as possible|when you get (?:a|the) chance|"
-    r"in a (?:bit|while)|at some point|soonish|asap|soon|later|whenever)\b"
+    r"in a (?:bit|while|moment)|at some point|soonish|shortly|asap|soon|later|whenever)\b"
 )
 _WRAP_UP = re.compile(r"^(?:let's|we should|can we) wrap up soon$")
 _TIME_QUESTION = re.compile(
@@ -36,7 +36,7 @@ _DIRECT_REQUEST = re.compile(
     r"send|show|switch|tell|turn|wait|write)\b"
 )
 _CLOCK_CLARIFICATION = re.compile(
-    r"\b(?:soon|later)\s*[,–—]\s*(?:at|by)\s+"
+    r"\b(?:soon|later|shortly|in a moment)\s*[,–—]\s*(?:at|by)\s+"
     r"(?:noon|midnight|\d{1,2}:[0-5]\d(?:\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?)\s*[.!]?$"
 )
 _REFERENCE = re.compile(r"\b(?:over there|that one|the other one|the usual|the next one)\b")

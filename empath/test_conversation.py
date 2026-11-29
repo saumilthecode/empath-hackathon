@@ -72,6 +72,11 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(flexible["draft"], "Is there a time I should aim for when you say “when you get a chance”?")
         self.assertEqual(assist("clarify", "Send it when you get a chance.")["draft"],
                          "Is there a time I should aim for?")
+        for phrase, timing in (("We’ll need to pack up shortly.", "shortly"),
+                               ("Please close the door in a moment.", "in a moment")):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(assist("clarify", phrase)["draft"], f"What time do you mean by “{timing}”?")
+        self.assertEqual(assist("clarify", "Please send it shortly, by noon.")["draft"], "")
 
     def test_a_plain_offer_can_be_answered_without_another_question(self):
         offer = assist("clarify", "Would you like a break?")

@@ -27,7 +27,9 @@ The student can choose **Quick words → Too loud** to speak through the turtle.
 3. The teacher reads the shared message, selects **Offer a quieter space**, and invites the student to the quieter table. The student chooses **Feedback → Hear reply → That helped**. The browser’s **End sharing** clears the projection. The student can also ask for more help.
 4. Use slide 7 for the sensor explanation. With the adult role-player’s consent, show the live raw G9 waveform and the signal-quality status. If the contact is unsteady, the plot remains useful for setup and the BPM stays blank. Continue with **Check in** if the automatic invitation takes too long.
 
-The BOX-3 measures relative room sound with its built-in mic and movement of the turtle with its accelerometer. Only a deliberate Listen recording supplies speech audio for local Whisper. The optional configured LLM uses text, acoustic features and session context. The source label identifies an AI suggestion or local fallback. Keep the local path available when offline.
+The BOX-3 measures relative room sound with its built-in mic and movement with its accelerometer. Local Whisper processes deliberately submitted Listen and My Words clips. The optional configured LLM uses text and session context, with delivery measurements depending on the mode. The source label identifies an AI suggestion or local fallback.
+
+For judge-chosen dialogue, start the standard server described above. Offline Listen covers recognizable wording patterns such as open-ended timing. The printer video uses the `--printer-demo` flag, which presets the tone for “That’s wonderful.”
 
 ## Main scene · noisy classroom
 
@@ -44,6 +46,16 @@ Times are relative to the start of the demo scene. The five-minute [pitch](PITCH
 If the student chooses **I still need help** in rehearsal, the caregiver can ask what would help or choose **Reply in my own words**. The student can give feedback on the new response. Practice that path as well as **That helped**. Finish the scene by ending sharing and confirming the public window clears.
 
 To show the speech path, the student can choose **Record my words**, say “Can I have more time?”, then choose **Stop recording** and **Use clip**. They can edit the transcription before sharing. For the tight stage slot, use the symbol board.
+
+## When the first offer misses
+
+Give the student role-player a private goal of staying in the room and receiving one instruction at a time. Use the browser board for a silent exchange.
+
+1. The student shares **Need help**. The teacher uses **Reply in my own words** to offer a quieter place.
+2. The student chooses **I still need help**, then opens **Something else**. They type “I want to stay here. Please give me one instruction at a time.” The teacher receives those words after **Share revised message**.
+3. The teacher replies “We can stay here. First, put your book on the desk.” The student chooses **That helped** if the response meets their need.
+
+Use this role-play to show how a student can correct an accommodation. Use the paired pilot to compare the experience with the participant’s preferred tool. [Evaluation plan](EVALUATION.md)
 
 ## Live turtle sensors
 
