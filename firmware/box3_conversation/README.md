@@ -2,7 +2,7 @@
 
 The BOX-3 uses its built-in touchscreen, dual microphones, speaker and motion sensor over one USB data cable. The Mac handles transcription and speech synthesis. The Bread dock exposes **G9** for the PulseSensor’s grey `S` wire. Connect purple `+` to `3V3` and blue `−` to `GND`.
 
-Pair from **Operator tools → Connect the turtle’s BOX-3** in the Mac’s Quick Words view. On the turtle, tap **Listen** and **Done** to process a short clip. Review the suggested question, then swipe for the full transcript and measured delivery. **Ask aloud** plays the question. **Quick Words** opens the board and each tile speaks a phrase through the built-in speaker. **All Words** keeps every phrase in a stable order. **Share to Mac** opens a separate confirmation. [Turtle assembly and rehearsal](../../hardware/plush-turtle/README.md)
+Pair from **Operator tools → Connect the turtle’s BOX-3** in the Mac’s Quick Words view. On the turtle, tap **Listen** and **Done** to process a short clip. The first screen shows a tentative tone. Swipe for the transcript and details. **Ask aloud** plays a suggested question when one is available. **Quick Words** opens the board and each tile speaks a phrase through the built-in speaker. **All Words** keeps every phrase in a stable order. **Share to Mac** opens a separate confirmation. [Turtle assembly and rehearsal](../../hardware/plush-turtle/README.md)
 
 Sensing starts with the paired turtle. The device shows a single short highlight when an invitation opens the board. **Not now** dismisses it. Four prioritized words can change with the context each time the board opens. **Use fixed order** in **All words** keeps the short board fixed until the device restarts or the user chooses **Use suggestions**.
 
@@ -26,7 +26,7 @@ Use the data port on the handheld unit. Identify the specific BOX-3 port before 
 ## On-device check
 
 1. In Quick Words, open **Operator tools** and connect the BOX‑3 under **Connect the turtle’s BOX-3**. The touchscreen shows **Listen**, **Quick Words** and **Pulse**.
-2. Tap **Listen** and briefly speak near the BOX‑3. Choose **Done** and look for the suggested question at the top of the review when a question is warranted. Swipe to read the transcript and any tone suggestion. **Ask aloud** uses the built-in speaker. **Cancel** during recording or processing returns Home. The BOX mute button gates the microphone.
+2. Tap **Listen** and briefly speak near the BOX‑3. Choose **Done** and check the tone beside the first review. Try **My words → Stop → Use clip** and check the tone above the private draft. A quiet or very short clip should open a review with a tone and retry guidance. **Cancel** during recording or processing returns Home. The BOX mute button gates the microphone.
 3. Tap **Quick words** and a message to hear it. Open **All words** to reach both pages, and select **Use fixed order** if you want the four tiles to stay in the same positions as the context changes. To send the spoken phrase to the caregiver, choose **Share to Mac**, then **Share**.
 4. Open **Pulse** and watch the live reading settle with steady fingertip contact. Lift your finger and check that the current BPM disappears. For the two-port recovery, spare-board and mounted checks, follow the [plush acceptance steps](../../hardware/plush-turtle/README.md#usb-recovery-and-mounted-pulse-checks).
 

@@ -34,7 +34,7 @@ def describe_delivery(features):
     cues = []
     if span is not None:
         cues.append(f"The estimated pitch range was about {span:g} semitones.")
-    if pace is not None:
+    if pace:
         cues.append(f"Speech rate was about {pace:g} words per second.")
     silence = features.get("longest_pause_ms", 0)
     if silence >= 320:
@@ -60,7 +60,7 @@ def is_printer_demo_exchange(source, context, *, rehearsal=False):
     ))
 
 
-def local_tone(source, context):
+def local_tone(source, context, features):
     from cues import NEGATIONS, literal_sentiment, words
 
     if clear_reply(source):
@@ -86,6 +86,12 @@ def local_tone(source, context):
         return "warm", "They use words of thanks."
     if sentiment == "Positive" and literal_sentiment(context) != "Negative":
         return "warm", ""
+    span = features.get("pitch_span")
+    if span is not None:
+        if span >= 5:
+            return "animated", "The pitch varied across the clip."
+        if span < 2.5 and 0 < (features.get("words_per_second") or 0) <= 2.5:
+            return "calm", "The delivery had even pitch and a steady pace."
     return "unclear", ""
 
 
@@ -515,8 +521,7 @@ class TalkBox:
                 return
             if action == "audio":
                 transcribe = partial(self.transcribe, event["pcm"])
-                processed = (self._listen_job(bridge, cancelled, deadline, "transcript_worker", transcribe)
-                             if listen else transcribe())
+                processed = self._listen_job(bridge, cancelled, deadline, "transcript_worker", transcribe)
                 if processed is None:
                     raise ValueError("Speech recognition is busy or took too long. Try again or type on the Mac.")
                 source, signal = processed
@@ -558,13 +563,15 @@ class TalkBox:
                               capture_id=capture_id, signal=signal if action == "audio" else None, cancelled=cancelled)
         except (OSError, RuntimeError, ValueError) as error:
             message = str(error) if isinstance(error, ValueError) else "Audio unavailable. Try again or type on the Mac."
+            if action == "audio":
+                delivery = (signal or {}).get("delivery", {})
+                self.finish_draft(bridge, token, "", "", message, captured=True, capture_id=capture_id,
+                                  explanation=describe_delivery(delivery), feedback=message if listen else "",
+                                  feedback_source="local" if listen else "", signal=signal, cancelled=cancelled)
+                return
             with self.lock:
                 if self.capture_current(bridge, cancelled):
                     self.status = message
-                    if action == "audio":
-                        self.capture_revision += 1
-                        self.capture_id = capture_id
-                        self.capture = signal
                     self.sync()
 
     def capture_current(self, bridge, cancelled=None):
@@ -626,7 +633,7 @@ class TalkBox:
             question, tone = "Does that work for you?", "sarcastic"
         else:
             feedback, question = listen_review(result, semantic_features, context)
-            tone, clue = local_tone(source, context)
+            tone, clue = local_tone(source, context, features)
             if clue:
                 detailed = clue if feedback == READ_EXACT_WORDS else f"{feedback} {clue}"
                 if display_word_count(TONE_LABELS[tone], detailed, question) <= DISPLAY_WORD_LIMIT:
@@ -673,12 +680,14 @@ class TalkBox:
             if captured:
                 self.capture_revision += 1
                 self.capture_id, self.capture = capture_id, signal
-            if feedback_source:
+            if feedback_source and source:
                 self.listen_history.append(source)
             self.draft = {"text": text, "source": source, "id": secrets.token_hex(12),
                           "explanation": explanation, "recorded": captured, "capture_id": capture_id,
                           "listen": bool(feedback_source),
                           "feedback": feedback, "feedback_source": feedback_source}
-            if feedback_source:
+            if captured:
+                if not tone:
+                    tone, _ = local_tone(source, "", (signal or {}).get("delivery", {}))
                 self.draft.update(tone=tone, tone_label=TONE_LABELS[tone])
             self.publish(state)

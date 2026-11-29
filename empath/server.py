@@ -569,7 +569,7 @@ def transcribe_box(model, lock, pcm, *, analyze_delivery=False, pitch_method="le
     if audio is None:
         return "", signal
     transcript = transcribe(model, lock, audio)
-    if transcript and analyze_delivery:
+    if analyze_delivery:
         from listen_acoustics import listen_acoustics
 
         signal["delivery"] = listen_acoustics(audio, transcript, recorded_rms=signal["rms"], pitch_method=pitch_method)
@@ -728,12 +728,13 @@ def main():
         server.pulse = pulse
         server.express = ExpressSessions()
         server.talk = TalkSessions()
-        transcribe_clip = partial(transcribe_box, model, server.inference_lock)
+        transcribe_clip = partial(transcribe_box, model, server.inference_lock, analyze_delivery=True,
+                                  pitch_method=pitch_method)
         server.talk_box = TalkBox(server.talk, transcribe_clip, BOX_PHRASES)
         clear_invitation = pulse.clear_private_invitation if pulse is not None else None
         server.care_box = TalkBox(CareBoxSession(server.express, CARE_OPTIONS, BOX_PHRASES, pulse=pulse,
                                                 clear_invitation=clear_invitation),
-                                  partial(transcribe_clip, analyze_delivery=True, pitch_method=pitch_method),
+                                  transcribe_clip,
                                   BOX_PHRASES, transcript_limit=160, listen_settings=ListenSettings.from_environment(),
                                   listen_mode=listen_mode, printer_demo=args.printer_demo)
         suffix = "/communicate (communication only)" if args.communication_only else ""

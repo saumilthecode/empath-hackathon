@@ -60,6 +60,8 @@ class CareBoxTest(unittest.TestCase):
         self.event("audio", mode="compose", pcm=b"test")
         draft = self.box.draft
         self.assertTrue(draft["recorded"])
+        self.assertEqual(self.bridge.send_state.call_args.args[0]["listen_tone"], "Possibly neutral")
+        self.assertFalse(draft["listen"])
         self.assertIsNone(self.sessions.view(self.viewer, care=True)["message"])
         self.event("share", draft_id=draft["id"])
         message = self.sessions.view(self.viewer, care=True)["message"]

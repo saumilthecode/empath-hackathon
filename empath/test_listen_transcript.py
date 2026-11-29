@@ -106,13 +106,12 @@ class ListenTranscriptTest(unittest.TestCase):
     def test_local_listen_shows_tentative_tone_and_a_reason(self):
         self.box.configure_listen(self.box.token, enabled=False)
         for capture_id, (source, tone, clue) in enumerate((
-            ("The door is open.", "Possibly neutral", ""),
+            ("The door is open.", "Possibly animated", "pitch varied"),
             ("We need to leave right now.", "Possibly urgent", "straight away"),
             ("I was just kidding.", "Possibly playful", "a joke"),
             ("Thanks for helping.", "Possibly warm", "words of thanks"),
             ("This is important.", "Possibly serious", "deserves attention"),
             ("The printer crashed again.", "Possible frustration", "happened again"),
-            ("There's no hurry.", "Possibly neutral", ""),
         ), 1):
             with self.subTest(source=source):
                 self.audio(capture_id, source, {"pitch_span": 6.2})
@@ -121,6 +120,8 @@ class ListenTranscriptTest(unittest.TestCase):
                 self.assertIn(clue, packet["listen_feedback"])
                 self.assertIn("6.2 semitones", packet["explanation"])
                 self.assertEqual(packet["draft"], "")
+        self.audio(10, "The door is open.", {"pitch_span": 1.2, "words_per_second": 1.8})
+        self.assertEqual(self.box.draft["tone_label"], "Possibly calm")
 
     def test_hosted_uncertain_tone_uses_the_local_label(self):
         reply = ListenSuggestion("They say they need to leave immediately.", "", "unclear")
@@ -170,19 +171,23 @@ class ListenTranscriptTest(unittest.TestCase):
         self.assertIn("may be asking", self.box.draft["feedback"])
         self.assertEqual(self.box.draft["text"], "What change would help?")
 
-    def test_empty_audio_produces_no_review_or_provider_request(self):
+    def test_empty_transcripts_keep_a_private_tone_review(self):
         with patch("talk_box.request_feedback") as provider:
-            for capture_id, reason, message in ((1, "low activity", "Clip too quiet"),
-                                                 (2, "clip length", "Clip too short or incomplete"),
-                                                 (3, None, "No words recognized")):
-                with self.subTest(reason=reason):
-                    self.transcribe.return_value = ("", {"reason": reason})
-                    self.box.event(self.bridge, self.box.token, {"event": "audio", "mode": "clarify",
-                                                                "pcm": b"sample", "capture_id": capture_id})
-                    packet = self.bridge.send_state.call_args.args[0]
-                    self.assertIn(message, packet["status"])
-                    self.assertEqual((packet["capture_id"], packet["draft_capture_id"]), (capture_id, 0))
-                    self.assertIsNone(self.box.draft)
+            for capture_id, (mode, signal, message, tone) in enumerate((
+                ("clarify", {"reason": "low activity"}, "Clip too quiet", "Possibly neutral"),
+                ("clarify", {"delivery": {"pitch_span": 7}}, "No words recognized", "Possibly animated"),
+                ("compose", {"reason": "clip length"}, "Clip too short or incomplete", "Possibly neutral"),
+            ), 1):
+                self.transcribe.return_value = ("", signal)
+                self.box.event(self.bridge, self.box.token, {"event": "audio", "mode": mode,
+                                                            "pcm": b"sample", "capture_id": capture_id})
+                packet = self.bridge.send_state.call_args.args[0]
+                self.assertIn(message, packet["status"])
+                self.assertEqual((packet["capture_id"], packet["draft_capture_id"]), (capture_id, capture_id))
+                self.assertEqual(packet["listen_tone"], tone)
+                self.assertEqual(packet["draft"], "")
+                self.assertEqual(packet["listen_review"], mode == "clarify")
+                self.assertFalse(self.box.listen_history)
             provider.assert_not_called()
 
     def test_listen_stays_private_and_explicit_share_contains_only_the_question(self):

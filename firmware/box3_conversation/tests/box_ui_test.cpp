@@ -119,11 +119,15 @@ void snapshot(const std::filesystem::path& directory, const char* name) {
   assert(output.good());
 }
 
-uint32_t sendFixtureClip() {
-  tap(Action::RecordThem);
+uint32_t sendFixtureClip(Action record = Action::RecordThem, int ticks = 30) {
+  tap(record);
   assert(view == View::Recording);
-  for (int i = 0; i < 30; ++i) tick();
+  for (int i = 0; i < ticks; ++i) tick();
   tap(Action::StopCapture);
+  if (record == Action::RecordMe) {
+    assert(view == View::Clip);
+    tap(Action::UseClip);
+  }
   assert(view == View::ListeningWork);
   for (int i = 0; i < 32 && sending; ++i) tick();
   assert(waitingForCapture);
@@ -170,7 +174,6 @@ void verifyTranscriptScroll(std::string_view fullTranscript, const std::filesyst
   for (size_t index = 0; index < readingLines.size(); ++index) {
     const auto& line = readingLines[index];
     if (line.heading) inTranscript = line.text == "What I heard";
-    if (line.text == "Possible frustration") assert(seen[index]);
     if (inTranscript && line.text.length()) {
       assert(seen[index]);
       if (line.heading) continue;
@@ -281,11 +284,8 @@ int main(int argc, char** argv) {
   dirty = true;
   tick();
   assert(screenTextBetween(0, readingTop()).find("Listen") != std::string::npos);
+  assert(screenTextBetween(0, readingTop()).find("Possible frustration") != std::string::npos);
   assert(screenTextBetween(readingTop(), readingBottom()).find(question) != std::string::npos);
-  assert(screenTextBetween(0, readingBottom()).find("Possible frustration") == std::string::npos);
-  assert(std::any_of(readingLines.begin(), readingLines.end(), [](const ReadingLine& line) {
-    return line.text == "Possible frustration";
-  }));
   snapshot(directory, "listen-review");
   verifyTranscriptScroll(fullTranscript, directory);
   tap(Action::Home);
@@ -319,10 +319,40 @@ int main(int argc, char** argv) {
   dirty = true;
   tick();
   assert(screenTextBetween(readingTop(), readingBottom()).find(longQuestion) != std::string::npos);
-  assert(std::any_of(readingLines.begin(), readingLines.end(), [](const ReadingLine& line) {
-    return line.text == "Possibly neutral";
-  }));
+  assert(screenTextBetween(0, readingTop()).find("Possibly neutral") != std::string::npos);
   snapshot(directory, "listen-long-question");
+  tap(Action::Home);
+
+  const uint32_t shortId = sendFixtureClip(Action::RecordThem, 1);
+  assert(latestEvent("audio_end")["bytes"].as<uint32_t>() < sampleRate / 2);
+  review["capture_id"] = shortId;
+  review["draft_capture_id"] = shortId;
+  review["capture_revision"] = 4;
+  review["draft_id"] = "short-review";
+  review["draft"] = "";
+  review["transcript"] = "";
+  review["listen_tone"] = "Possibly neutral";
+  review["listen_feedback"] = "Clip too short. Try again.";
+  deliver(review);
+  assert(view == View::ListenReview);
+  assert(screenTextBetween(0, readingTop()).find("Possibly neutral") != std::string::npos);
+  tap(Action::Home);
+
+  const uint32_t composeId = sendFixtureClip(Action::RecordMe);
+  review["capture_id"] = composeId;
+  review["draft_capture_id"] = composeId;
+  review["capture_revision"] = 5;
+  review["draft_id"] = "my-words";
+  review["listen_review"] = false;
+  review["draft"] = "Please wait right now.";
+  review["transcript"] = "Please wait right now.";
+  review["listen_tone"] = "Possibly urgent";
+  deliver(review);
+  assert(view == View::Draft);
+  assert(screenTextBetween(0, readingTop()).find("Possibly urgent") != std::string::npos);
+  tap(Action::ConfirmShare);
+  assert(view == View::Confirm);
+  tap(Action::Draft);
   tap(Action::Home);
   ready["capture_revision"] = captureRevision;
 

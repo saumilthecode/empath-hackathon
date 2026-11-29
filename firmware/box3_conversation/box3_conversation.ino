@@ -333,6 +333,7 @@ void drawReading() {
   const bool source = view == View::Source;
   const bool note = view == View::Explanation;
   const bool listening = view == View::ListenReview;
+  const String tone = listenTone.length() ? screenText(listenTone) : String("Possibly neutral");
   if (readingLines.empty()) {
     readingHeight = 4;
     readingLossy = false;
@@ -340,10 +341,10 @@ void drawReading() {
       appendReading("You could ask", draft, true);
       appendReading("What I heard", transcript);
       appendReading("What it might mean", listenFeedback);
-      appendReading("Tone suggestion", listenTone.length() ? listenTone : String("Possibly neutral"));
       appendReading("How it sounded", explanation);
     } else {
-      appendReading(nullptr, reviewing ? draft : source ? transcript : note ? explanation : incoming);
+      const String& body = reviewing ? draft : source ? transcript : note ? explanation : incoming;
+      appendReading(nullptr, source && !body.length() ? hostStatus : body);
     }
   }
   drawReadingContent();
@@ -351,11 +352,12 @@ void drawReading() {
   canvas->fillRect(0, readingBottom(), screenWidth, screenHeight - readingBottom(), cream);
   if (listening) {
     textAt("Listen", 12, 12, 2);
-    textAt(feedbackSource == "ai" ? "AI suggestion" : "Local suggestion", 12, 36, 1, muted);
+    textAt(feedbackSource == "ai" ? "AI suggestion" : "Local suggestion", 205, 17, 1, muted);
+    textAt(tone, 12, 32, 2, forest, tone.length() > reviewColumns);
     const String hint = expectAudio ? "Preparing audio..." : localStatus.length() ? localStatus :
                         readingLossy ? "Some characters can't show here." :
-                        readingHeight > readingBottom() - readingTop() ? "Swipe for words and tone" : "";
-    textAt(hint.substring(0, 48), 12, 48, 1, muted);
+                        readingHeight > readingBottom() - readingTop() ? "Swipe for words and details" : "";
+    textAt(hint.substring(0, 48), 12, 52, 1, muted);
     drawButton("Back", 12, 188, 72, 46, Action::Home);
     drawButton("Quick words", 90, 188, 104, 46, Action::QuickWords);
     drawButton("Ask aloud", 200, 188, 108, 46,
@@ -365,7 +367,8 @@ void drawReading() {
   textAt(reviewing ? "Review private draft" : note ? "Explanation" :
          view == View::Incoming && careMode ? "Caregiver reply" :
          source && recorded ? "Recorded words" : "Original words", 12, 10, 2);
-  textAt(readingLossy ? "Read exact text on the Mac." : readingHeight > readingBottom() - readingTop() ?
+  textAt(recorded && (reviewing || source || note) ? tone :
+         readingLossy ? "Read exact text on the Mac." : readingHeight > readingBottom() - readingTop() ?
          "Swipe to read" : "", 12, 30, 1, muted);
   const Action firstBack = source && draft.length() ? Action::Draft : note && transcript.length() ? Action::Source :
                            view == View::Incoming && careMode && feedbackId.length() ? Action::OpenFeedback : Action::Home;
@@ -419,10 +422,11 @@ void drawCareHome(const String& status) {
     const auto secondLine = nextTextLine(homeStatus.c_str(), homeStatus.length(), firstLine.next, statusColumns);
     textAt(homeStatus.substring(firstLine.next, secondLine.end), 12, 39, 1, muted);
   }
-  const bool review = draftId.length() && (draft.length() || transcript.length());
+  const bool review = draftId.length() && (draft.length() || transcript.length() || recorded);
   const Action reviewAction = listenReview ? Action::ListenReview : draft.length() ? Action::Draft : Action::Source;
+  const char* reviewLabel = listenReview ? "Last listen" : recorded && !draft.length() ? "Last recording" : "Read draft";
   const bool second = review || incoming.length();
-  drawButton(review ? (listenReview ? "Last listen" : "Read draft") : "My words",
+  drawButton(review ? reviewLabel : "My words",
              12, 188, second ? 144 : 296, 46, busy ? Action::None : review ? reviewAction : Action::RecordMe);
   if (second) {
     drawButton(feedbackId.length() ? "Feedback" : incoming.length() ? "Reply" : "My words",
@@ -651,7 +655,7 @@ void advanceCapture() {
 }
 
 void sendRecording() {
-  if (micSamples < sampleRate / 4) {
+  if (!micSamples) {
     clearMic();
     openView(View::Home, "Try a slightly longer clip.");
     return;
@@ -670,7 +674,7 @@ void sendRecording() {
   pendingCaptureId = captureSequence;
   sending = true;
   captureRequestMs = millis();
-  openView(careMode && !composeClip ? View::ListeningWork : View::Home);
+  openView(View::ListeningWork);
 }
 
 void advanceUpload() {
@@ -1368,10 +1372,13 @@ void loop() {
   }
   updateTouch();
   if (listenResultReady && !wasTouched) {
-    const bool hasReview = listenReview && transcript.length() && shownCaptureId == pendingCaptureId;
+    View next = View::Home;
+    if (recorded && draftId.length() && shownCaptureId == pendingCaptureId) {
+      next = listenReview ? View::ListenReview : draft.length() ? View::Draft : View::Source;
+    }
     pendingCaptureId = 0;
     listenResultReady = false;
-    openView(hasReview ? View::ListenReview : View::Home);
+    openView(next);
   }
   if (hostReady && careMode && view == View::Home && !wasTouched && !playing && !expectAudio &&
       !receiving && !sending && !waitingForCapture && !waitingForPhrase && (!draftId.length() || listenReview) &&
